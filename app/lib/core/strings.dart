@@ -230,6 +230,10 @@ abstract final class Strings {
   static const String goToMarket = 'Go to the market';
   static const String noLongerAvailable = 'No longer available';
   static const String remove = 'Remove';
+  static const String holdToRemove = 'Hold to remove';
+  static const String undo = 'Undo';
+  static String removedItem(String name) => 'Removed $name';
+  static String removeItemLabel(String name) => 'Remove $name';
   static String removeItemQuestion(String name) => 'Remove $name?';
   static const String increaseQuantity = 'Add one';
   static const String decreaseQuantity = 'Take one away';

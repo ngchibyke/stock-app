@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../support/app_harness.dart';
 import '../../support/fake_cart_repository.dart';
 import '../../support/fakes.dart';
+import '../../support/hold.dart';
 
 /// Opens the app signed in on the cart page, with [repo] as the server.
 Future<AppHarness> _open(WidgetTester tester, FakeCartRepository repo) async {
@@ -91,32 +92,93 @@ void main() {
     expect(find.text(Strings.cartUpdateFailed), findsNothing);
   });
 
-  testWidgets('minus_at_1_confirms_removal', (tester) async {
+  Finder bin() =>
+      find.bySemanticsLabel(Strings.removeItemLabel('Ankara dress'));
+
+  Future<FakeCartRepository> removed(
+    WidgetTester tester, {
+    int quantity = 1,
+  }) async {
+    final repo = FakeCartRepository([
+      fakeLine('a', product: 'Ankara dress', quantity: quantity),
+    ]);
+    await _open(tester, repo);
+    await hold(tester, bin());
+    await settle(tester);
+    return repo;
+  }
+
+  testWidgets('holding_the_bin_removes_and_offers_undo', (tester) async {
+    final repo = await removed(tester);
+    expect(repo.sets, [('a', 0)]);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text(Strings.removedItem('Ankara dress')), findsOneWidget);
+
+    await tester.tap(find.text(Strings.undo));
+    await settle(tester);
+    expect(repo.sets.last, ('a', 1));
+    expect(find.text('Ankara dress'), findsOneWidget);
+  });
+
+  testWidgets('a_short_tap_on_the_bin_removes_nothing', (tester) async {
     final repo = FakeCartRepository([fakeLine('a', product: 'Ankara dress')]);
     await _open(tester, repo);
-    await tester.tap(
-      _inLine('a', find.bySemanticsLabel(Strings.decreaseQuantity)),
+    await tester.tap(bin());
+    await settle(tester);
+    expect(repo.sets, isEmpty);
+    expect(find.text(Strings.holdToRemove), findsOneWidget);
+  });
+
+  testWidgets('assistive_removal_still_confirms', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final repo = FakeCartRepository([fakeLine('a', product: 'Ankara dress')]);
+    await _open(tester, repo);
+    final node = find.semantics.byLabel(
+      Strings.removeItemLabel('Ankara dress'),
     );
+
+    tester.semantics.tap(node);
     await settle(tester);
     expect(
       find.text(Strings.removeItemQuestion('Ankara dress')),
       findsOneWidget,
     );
-    expect(repo.sets, isEmpty);
-
     await tester.tap(find.text(Strings.cancel));
     await settle(tester);
     expect(repo.sets, isEmpty);
-    expect(find.text('Ankara dress'), findsOneWidget);
 
-    await tester.tap(
-      _inLine('a', find.bySemanticsLabel(Strings.decreaseQuantity)),
-    );
+    tester.semantics.tap(node);
     await settle(tester);
     await tester.tap(find.widgetWithText(FilledButton, Strings.remove));
     await settle(tester);
     expect(repo.sets, [('a', 0)]);
-    expect(find.text(Strings.cartEmptyTitle), findsOneWidget);
+    expect(find.text(Strings.undo), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('a_failed_undo_says_so', (tester) async {
+    final repo = await removed(tester);
+    repo.failWith = ApiError(status: 500, code: 'internal', message: '');
+    await tester.tap(find.text(Strings.undo));
+    await settle(tester, frames: 30);
+    expect(find.text(Strings.cartUpdateFailed), findsOneWidget);
+  });
+
+  testWidgets('a_failed_removal_offers_no_undo', (tester) async {
+    final repo = FakeCartRepository([fakeLine('a', product: 'Ankara dress')])
+      ..failWith = ApiError(status: 500, code: 'internal', message: '');
+    await _open(tester, repo);
+    await hold(tester, bin());
+    await settle(tester);
+    expect(find.text(Strings.undo), findsNothing);
+    expect(find.text(Strings.cartUpdateFailed), findsOneWidget);
+  });
+
+  testWidgets('the_undo_message_goes_away', (tester) async {
+    await removed(tester);
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.undo), findsNothing);
   });
 
   testWidgets('unavailable_line_is_marked_and_removable', (tester) async {
@@ -133,8 +195,9 @@ void main() {
       findsNothing,
     );
 
-    await tester.tap(_inLine('b', find.text(Strings.remove)));
+    await hold(tester, _inLine('b', find.text(Strings.remove)));
     await settle(tester);
+    expect(find.text(Strings.undo), findsNothing);
     expect(repo.sets, [('b', 0)]);
     expect(find.text('Old bag'), findsNothing);
   });
