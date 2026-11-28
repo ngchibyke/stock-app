@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,7 +13,6 @@ import '../cart/cart_button.dart';
 import '../cart/cart_repository.dart';
 import '../catalog/catalog_models.dart';
 import '../catalog/catalog_repository.dart';
-import '../../core/ui/springy.dart';
 
 final productProvider = FutureProvider.autoDispose
     .family<ProductDetail, String>(
@@ -103,6 +104,16 @@ class _LoadedState extends ConsumerState<_Loaded> {
   final GlobalKey _addKey = GlobalKey();
   bool _adding = false;
 
+  /// The button shows its tick until this timer ends.
+  bool _added = false;
+  Timer? _tick;
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
   ProductDetail get _p => widget.product;
 
   /// Every attribute name the variants use, sorted.
@@ -127,13 +138,20 @@ class _LoadedState extends ConsumerState<_Loaded> {
 
   Future<void> _add(Variant v) async {
     if (_adding) return;
-    setState(() => _adding = true);
-    HapticFeedback.lightImpact();
+    _tick?.cancel();
+    setState(() {
+      _adding = true;
+      _added = false;
+    });
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(cartProvider.notifier).add(v.id);
       if (!mounted) return;
       _flyToCart();
+      setState(() => _added = true);
+      _tick = Timer(const Duration(milliseconds: 1200), () {
+        if (mounted) setState(() => _added = false);
+      });
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(const SnackBar(content: Text(Strings.addedToCart)));
@@ -376,17 +394,15 @@ class _LoadedState extends ConsumerState<_Loaded> {
             top: false,
             child: Padding(
               padding: const EdgeInsets.all(Tokens.s4),
-              child: Springy(
-                enabled: variant != null && !soldOut && !_adding,
-                child: FilledButton(
-                  key: _addKey,
-                  onPressed: variant == null || soldOut || _adding
+              child: KeyedSubtree(
+                key: _addKey,
+                child: LoadingButton(
+                  label: Strings.addToCart,
+                  loading: _adding,
+                  done: _added,
+                  onPressed: variant == null || soldOut
                       ? null
                       : () => _add(variant),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(Tokens.minTap + 4),
-                  ),
-                  child: const Text(Strings.addToCart),
                 ),
               ),
             ),

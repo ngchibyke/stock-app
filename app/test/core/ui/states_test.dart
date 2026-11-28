@@ -1,11 +1,69 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:market/core/strings.dart';
+import 'package:market/core/ui/drawn_check.dart';
 import 'package:market/core/ui/states.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/pump_app.dart';
 
 void main() {
+  testWidgets('done_shows_a_tick_and_stays_tappable', (tester) async {
+    var calls = 0;
+    Future<void> show(bool done) => pumpApp(
+      tester,
+      Center(
+        child: LoadingButton(
+          label: 'Add',
+          onPressed: () => calls++,
+          done: done,
+        ),
+      ),
+    );
+    await show(false);
+    final idle = tester.getSize(find.byType(FilledButton));
+    await show(true);
+    await tester.pumpAndSettle();
+    expect(find.byType(DrawnCheck), findsOneWidget);
+    expect(tester.getSize(find.byType(FilledButton)), idle);
+    await tester.tap(find.byType(LoadingButton));
+    expect(calls, 1);
+  });
+
+  testWidgets('done_with_reduced_motion_has_no_halo', (tester) async {
+    for (final (still, halos) in [(false, 1), (true, 0)]) {
+      await pumpApp(
+        tester,
+        LoadingButton(
+          key: UniqueKey(),
+          label: 'Add',
+          onPressed: () {},
+          done: true,
+        ),
+        disableAnimations: still,
+      );
+      await tester.pump();
+      expect(find.byKey(const Key('success-halo')), findsNWidgets(halos));
+    }
+  });
+
+  testWidgets('loading_wins_over_done', (tester) async {
+    var calls = 0;
+    await pumpApp(
+      tester,
+      LoadingButton(
+        label: 'Add',
+        onPressed: () => calls++,
+        loading: true,
+        done: true,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(DrawnCheck), findsNothing);
+    expect(find.byKey(const Key('success-halo')), findsNothing);
+    await tester.tap(find.byType(LoadingButton));
+    expect(calls, 0);
+  });
+
   testWidgets('empty_state_shows_title_and_action', (tester) async {
     var taps = 0;
     await pumpApp(
