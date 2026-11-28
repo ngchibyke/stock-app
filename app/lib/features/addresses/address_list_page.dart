@@ -106,6 +106,9 @@ class _AddressListPageState extends ConsumerState<AddressListPage> {
                     separatorBuilder: (_, _) =>
                         const SizedBox(height: Tokens.s3),
                     itemBuilder: (context, i) => _AddressCard(
+                      // By address, so a hold cannot move to another row when
+                      // one above it goes.
+                      key: ValueKey(list[i].id),
                       address: list[i],
                       busy: _deleting.contains(list[i].id),
                       onDelete: () => _delete(list[i]),
@@ -196,6 +199,7 @@ class _SkeletonCard extends StatelessWidget {
 /// One address. Every line wraps, so a long name or street never clips.
 class _AddressCard extends StatelessWidget {
   const _AddressCard({
+    super.key,
     required this.address,
     required this.busy,
     required this.onDelete,

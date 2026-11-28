@@ -79,6 +79,11 @@ void main() {
   });
 
   testWidgets('reduced_motion_still_needs_800_ms', (tester) async {
+    // The platform flag is what shortens animation controllers; the
+    // MediaQuery value alone would not catch a lost safeguard.
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final calls = await _pump(tester, still: true);
     final g = await _press(tester);
     await tester.pump(const Duration(milliseconds: 400));
@@ -136,6 +141,30 @@ void main() {
     await tester.pump();
     expect(calls.assisted, 1);
     expect(calls.held, 0);
+  });
+
+  testWidgets('a_hold_never_passes_to_a_different_item', (tester) async {
+    final held = <String>[];
+    Future<void> show(String name) => pumpApp(
+      tester,
+      Center(
+        child: HoldButton(
+          semanticLabel: 'Remove $name',
+          hint: 'Hold to remove',
+          onHeld: () => held.add(name),
+          onAssistive: () {},
+          child: const SizedBox.square(dimension: 20),
+        ),
+      ),
+    );
+    await show('bag');
+    final g = await _press(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    await show('shoe');
+    await tester.pump(const Duration(seconds: 1));
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(held, isEmpty);
   });
 
   testWidgets('disabled_does_nothing', (tester) async {

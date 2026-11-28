@@ -218,6 +218,34 @@ void main() {
       expect(find.text(Strings.undo), findsNothing);
     });
 
+    testWidgets('a_list_that_moves_mid_hold_deletes_no_other_address', (
+      tester,
+    ) async {
+      final first = Completer<void>();
+      final repo = FakeAddressRepository([
+        testAddress(id: 'A', name: 'Amy'),
+        testAddress(id: 'B', name: 'Ben'),
+        testAddress(id: 'C', name: 'Cat'),
+      ])..onRemove = (id) => id == 'A' ? first.future : Future.value();
+      await _open(tester, repo);
+      Finder bin(String name) =>
+          find.bySemanticsLabel(Strings.deleteAddressFor(name));
+
+      // Amy's deletion is still on its way when Ben's bin is held.
+      await hold(tester, bin('Amy'));
+      final g = await tester.startGesture(tester.getCenter(bin('Ben')));
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump(const Duration(milliseconds: 400));
+      // It lands, and the rows move up under the finger.
+      first.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await g.up();
+      await settle(tester);
+
+      expect(repo.removed, isNot(contains('C')));
+    });
+
     testWidgets('a_short_tap_deletes_nothing', (tester) async {
       final repo = FakeAddressRepository([testAddress()]);
       await _open(tester, repo);

@@ -82,7 +82,10 @@ class _HoldButtonState extends State<HoldButton>
   @override
   void didUpdateWidget(HoldButton old) {
     super.didUpdateWidget(old);
-    if (!_enabled && _holding) {
+    // A hold belongs to the thing it started on: if the button now stands for
+    // something else, or can no longer be used, the hold is over.
+    final changed = old.semanticLabel != widget.semanticLabel;
+    if ((!_enabled || changed) && _holding) {
       _holding = false;
       _fill.value = 0;
     }
