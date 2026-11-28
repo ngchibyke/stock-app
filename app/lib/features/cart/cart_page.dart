@@ -10,6 +10,7 @@ import '../../core/strings.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/ui/pressable.dart';
 import '../../core/ui/hold_button.dart';
+import '../../core/ui/spring_dialog.dart';
 import '../../core/ui/rolling_number.dart';
 import '../../core/ui/states.dart';
 import 'cart.dart';
@@ -94,7 +95,7 @@ class _CartPageState extends ConsumerState<CartPage> {
   }
 
   Future<bool> _confirmRemove(CartLine line) async {
-    final yes = await showDialog<bool>(
+    final yes = await showSpringDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(Strings.removeItemQuestion(line.productName)),

@@ -10,6 +10,7 @@ import '../../core/ui/states.dart';
 import 'address.dart';
 import 'address_errors.dart';
 import 'address_repository.dart';
+import '../../core/ui/spring_dialog.dart';
 import '../../core/ui/springy.dart';
 
 /// The person's saved delivery addresses. They are held in memory only and
@@ -27,7 +28,7 @@ class _AddressListPageState extends ConsumerState<AddressListPage> {
 
   Future<void> _confirmDelete(Address address) async {
     if (_deleting.contains(address.id)) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showSpringDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text(Strings.deleteConfirmTitle),
