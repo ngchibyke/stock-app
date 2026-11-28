@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/strings.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/ui/pop_chip.dart';
 
 /// The signed-in frame: the page of the open tab and a bottom navigation with
 /// Market and Account. Each tab keeps its own state (scroll position, pages
@@ -11,6 +12,23 @@ class Shell extends StatelessWidget {
   const Shell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
+
+  /// One tab. Both of the bar's icon slots get the same kind of widget, so its
+  /// state lives on when they swap and the chosen icon can bounce.
+  NavigationDestination _tab(
+    int index,
+    IconData outlined,
+    IconData filled,
+    String label,
+  ) {
+    final chosen = navigationShell.currentIndex == index;
+    final icon = PopChip(
+      selected: chosen,
+      strength: 0.25,
+      child: Icon(chosen ? filled : outlined),
+    );
+    return NavigationDestination(icon: icon, selectedIcon: icon, label: label);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,17 +72,14 @@ class Shell extends StatelessWidget {
             // Tapping the open tab again returns it to its first page.
             initialLocation: index == navigationShell.currentIndex,
           ),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.storefront_outlined),
-              selectedIcon: Icon(Icons.storefront),
-              label: Strings.tabMarket,
+          destinations: [
+            _tab(
+              0,
+              Icons.storefront_outlined,
+              Icons.storefront,
+              Strings.tabMarket,
             ),
-            NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              selectedIcon: Icon(Icons.person),
-              label: Strings.tabAccount,
-            ),
+            _tab(1, Icons.person_outline, Icons.person, Strings.tabAccount),
           ],
         ),
       ),

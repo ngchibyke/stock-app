@@ -13,11 +13,15 @@ class Wobble extends StatefulWidget {
     required this.trigger,
     required this.child,
     this.effect = WobbleEffect.shake,
+    this.strength = 0.3,
   });
 
   final int? trigger;
   final Widget child;
   final WobbleEffect effect;
+
+  /// How far a pulse grows at its peak.
+  final double strength;
 
   @override
   State<Wobble> createState() => _WobbleState();
@@ -58,7 +62,7 @@ class _WobbleState extends State<Wobble> with SingleTickerProviderStateMixin {
           math.sin(t * math.pi * 4) * 0.25 * (1 - t),
         ),
         WobbleEffect.pulse => () {
-          final s = 1 + 0.3 * math.sin(math.pi * t);
+          final s = 1 + widget.strength * math.sin(math.pi * t);
           return Matrix4.diagonal3Values(s, s, 1);
         }(),
       };

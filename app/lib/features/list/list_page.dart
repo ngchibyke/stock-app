@@ -11,6 +11,7 @@ import '../catalog/catalog_models.dart';
 import '../catalog/catalog_repository.dart';
 import 'paged_list.dart';
 import 'rows.dart';
+import '../../core/ui/pop_chip.dart';
 import '../../core/ui/springy.dart';
 
 final categoriesProvider = FutureProvider.autoDispose<List<Category>>(
@@ -103,8 +104,12 @@ class _ListPageState extends ConsumerState<ListPage> {
             CartButton(),
             SizedBox(width: Tokens.s2),
           ],
-          bottom: const TabBar(
-            tabs: [
+          bottom: TabBar(
+            // The line stretches as it travels.
+            indicatorAnimation: MediaQuery.disableAnimationsOf(context)
+                ? TabIndicatorAnimation.linear
+                : TabIndicatorAnimation.elastic,
+            tabs: const [
               Tab(text: Strings.productsTab),
               Tab(text: Strings.storesTab),
             ],
@@ -167,10 +172,13 @@ class _Categories extends ConsumerWidget {
           ])
             Padding(
               padding: const EdgeInsets.only(right: Tokens.s2),
-              child: ChoiceChip(
-                label: Text(name),
+              child: PopChip(
                 selected: chosen == slug,
-                onSelected: (_) => onChosen(slug),
+                child: ChoiceChip(
+                  label: Text(name),
+                  selected: chosen == slug,
+                  onSelected: (_) => onChosen(slug),
+                ),
               ),
             ),
         ],

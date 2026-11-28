@@ -8,6 +8,7 @@ import '../../core/api/api_error.dart';
 import '../../core/format/money.dart';
 import '../../core/strings.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/ui/pop_chip.dart';
 import '../../core/ui/states.dart';
 import '../cart/cart_button.dart';
 import '../cart/cart_repository.dart';
@@ -319,15 +320,18 @@ class _LoadedState extends ConsumerState<_Loaded> {
                         runSpacing: Tokens.s2,
                         children: [
                           for (final value in _values(key))
-                            ChoiceChip(
-                              label: Text(value),
+                            PopChip(
                               selected: _chosen[key] == value,
-                              materialTapTargetSize:
-                                  MaterialTapTargetSize.padded,
-                              onSelected: (_) {
-                                HapticFeedback.selectionClick();
-                                setState(() => _chosen[key] = value);
-                              },
+                              child: ChoiceChip(
+                                label: Text(value),
+                                selected: _chosen[key] == value,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.padded,
+                                onSelected: (_) {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _chosen[key] = value);
+                                },
+                              ),
                             ),
                         ],
                       ),
