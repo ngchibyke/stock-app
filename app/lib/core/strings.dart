@@ -2,7 +2,10 @@
 /// from parameters, never from literals.
 abstract final class Strings {
   // Brand.
-  static const String wordmark = 'MARKET';
+  static const String wordmark = 'STALLWAY';
+
+  /// The name as the phone shows it outside the app.
+  static const String appName = 'Stallway';
 
   // The four states (loading, empty, error, offline).
   static const String loading = 'Loading';

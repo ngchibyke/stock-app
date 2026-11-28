@@ -95,8 +95,8 @@ Run on a real mid-range Android phone (2 to 3 GB of RAM), release build
 ## Before the first store upload
 
 - Change the Android `applicationId` and the iOS bundle id. The project name
-  `market` and organisation `ng.market` are placeholders until the product is
-  named; they produced `ng.market.market` in `android/app/build.gradle.kts`
+  `market` and organisation `ng.market` are placeholders from before the product
+  was named Stallway; they produced `ng.market.market` in `android/app/build.gradle.kts`
   and in `ios/Runner.xcodeproj/project.pbxproj`. Neither can be changed after
   the app has been published.
 - Set real release signing. The Android release build still uses the debug

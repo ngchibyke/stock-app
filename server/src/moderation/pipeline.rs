@@ -157,7 +157,7 @@ pub fn reason_copy(category: Category) -> &'static str {
         Category::OffPlatform | Category::Scam => {
             "Keep contact details and payments inside the app. This message wasn't sent."
         }
-        Category::Abuse => "This message breaks the market's rules and wasn't sent.",
+        Category::Abuse => "This message breaks Stallway's rules and wasn't sent.",
         Category::Unreviewable => {
             "We couldn't check this message, so it wasn't sent. Try wording it differently."
         }

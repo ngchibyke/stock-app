@@ -47,7 +47,7 @@ class MarketApp extends ConsumerWidget {
     final config = ref.watch(appConfigProvider).value;
 
     return MaterialApp.router(
-      title: Strings.wordmark,
+      title: Strings.appName,
       theme: lightTheme(),
       darkTheme: darkTheme(),
       routerConfig: router,

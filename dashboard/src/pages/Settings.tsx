@@ -48,7 +48,7 @@ interface Field {
 const SECTIONS: { title: string; blurb: string; fields: Field[] }[] = [
   {
     title: "Platform cut and fees",
-    blurb: "What the market keeps, and the payment fees it passes on.",
+    blurb: "What Stallway keeps, and the payment fees it passes on.",
     fields: [
       { key: "platform_cut_bps", label: "Platform cut", kind: "percent", help: "Of the item total, taken when an order is released. Orders already placed keep the rate they were placed at." },
       { key: "courier_price_tolerance_bps", label: "Courier price tolerance", kind: "percent", help: "A booking charged above the quote by more than this raises an alert." },

@@ -123,13 +123,13 @@ impl Kind {
                 "Respond within 48 hours. The order's payment is on hold until it is settled."
             }
             Kind::ReturnRequested => {
-                "The market asked for the item to be returned before deciding. Open the app for details."
+                "Stallway asked for the item to be returned before deciding. Open the app for details."
             }
             Kind::DisputeDecided => {
-                "The market has decided on the reported order. Open the app for details."
+                "Stallway has decided on the reported order. Open the app for details."
             }
             Kind::ModerationWarning => {
-                "A recent message broke the market's rules. Repeated breaks lead to a mute."
+                "A recent message broke Stallway's rules. Repeated breaks lead to a mute."
             }
             Kind::ModerationMuted => "You can't post for a while because of repeated rule breaks.",
             Kind::StoreInvite => {
@@ -209,17 +209,17 @@ mod tests {
             (
                 "return_requested",
                 "Return requested",
-                "The market asked for the item to be returned before deciding. Open the app for details.",
+                "Stallway asked for the item to be returned before deciding. Open the app for details.",
             ),
             (
                 "dispute_decided",
                 "Report decided",
-                "The market has decided on the reported order. Open the app for details.",
+                "Stallway has decided on the reported order. Open the app for details.",
             ),
             (
                 "moderation_warning",
                 "Message not sent",
-                "A recent message broke the market's rules. Repeated breaks lead to a mute.",
+                "A recent message broke Stallway's rules. Repeated breaks lead to a mute.",
             ),
             (
                 "moderation_muted",

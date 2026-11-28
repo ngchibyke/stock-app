@@ -350,9 +350,9 @@ export function DecideModal({ open, screen, onClose }: { open: boolean; screen: 
     decision === "full_refund" ? (
       <>The buyer gets <strong>{formatKobo(itemsKobo + order.delivery_fee_kobo)}</strong> back (items and delivery). The seller is paid nothing.</>
     ) : decision === "release" ? (
-      <>The seller is paid: items {formatKobo(itemsKobo)} less the market's cut. The buyer gets nothing back.</>
+      <>The seller is paid: items {formatKobo(itemsKobo)} less Stallway's cut. The buyer gets nothing back.</>
     ) : partialOk ? (
-      <>The buyer gets <strong>{formatKobo(refundKobo)}</strong> back. The seller is paid on the other <strong>{formatKobo(itemsKobo - refundKobo)}</strong>, less the market's cut. Delivery is not refunded.</>
+      <>The buyer gets <strong>{formatKobo(refundKobo)}</strong> back. The seller is paid on the other <strong>{formatKobo(itemsKobo - refundKobo)}</strong>, less Stallway's cut. Delivery is not refunded.</>
     ) : (
       <>Enter an amount between ₦0.01 and {formatKobo(itemsKobo - 1)}.</>
     );

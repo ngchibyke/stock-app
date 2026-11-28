@@ -269,7 +269,7 @@ async fn abusive_statement_gets_the_abuse_copy(pool: PgPool) {
     assert_eq!(res.json["error"]["code"], "statement_refused");
     assert_eq!(
         res.json["error"]["message"],
-        "This breaks the market's rules. Describe the problem without insults."
+        "This breaks Stallway's rules. Describe the problem without insults."
     );
     assert_eq!(app.tone.calls(), 0);
 }

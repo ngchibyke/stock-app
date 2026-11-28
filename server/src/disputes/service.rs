@@ -41,7 +41,7 @@ pub const SELLER_RESPONSE_HOURS: i64 = 48;
 
 const CONTACT_COPY: &str =
     "Keep contact details and payments inside the app. Remove them and try again.";
-const ABUSE_COPY: &str = "This breaks the market's rules. Describe the problem without insults.";
+const ABUSE_COPY: &str = "This breaks Stallway's rules. Describe the problem without insults.";
 pub const WITHDRAW_NOTE: &str = "You can't report this order again after withdrawing.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -574,7 +574,7 @@ async fn tone_block_uses_the_fixed_copy(pool: PgPool) {
     let res = c.send("a subtle threat").await;
     assert_eq!(
         res.json["reason"],
-        "This message breaks the market's rules and wasn't sent."
+        "This message breaks Stallway's rules and wasn't sent."
     );
 }
 
