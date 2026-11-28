@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:market/core/ui/drawn_check.dart';
 import 'package:market/app.dart';
 import 'package:market/core/api/api_error.dart';
 import 'package:market/core/format/money.dart';
@@ -191,6 +192,44 @@ void main() {
     // body itself is pinned by set_sends_variant_and_quantity_only).
     expect(t.h.cart.sets, [('v-m-blue', 1)]);
     expect(find.text(Strings.addedToCart), findsOneWidget);
+  });
+
+  Future<_Harness> added(WidgetTester tester, {ApiError? failWith}) async {
+    final t = _Harness();
+    t.catalog.details['p1'] = _product();
+    t.h.cart.failWith = failWith;
+    await t.pump(tester);
+    await _choose(tester, 'M');
+    await _choose(tester, 'Blue');
+    await tester.tap(_add);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    return t;
+  }
+
+  testWidgets('add_shows_a_tick_then_the_label_returns', (tester) async {
+    await added(tester);
+    expect(find.byType(DrawnCheck), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1300));
+    await settle(tester, frames: 30);
+    expect(find.byType(DrawnCheck), findsNothing);
+    expect(_add, findsOneWidget);
+  });
+
+  testWidgets('a_failed_add_shows_no_tick', (tester) async {
+    await added(
+      tester,
+      failWith: ApiError(status: 500, code: 'internal', message: ''),
+    );
+    expect(find.byType(DrawnCheck), findsNothing);
+  });
+
+  testWidgets('leaving_during_the_tick_throws_nothing', (tester) async {
+    await added(tester);
+    expect(find.byType(DrawnCheck), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('unavailable_after_open_says_so', (tester) async {

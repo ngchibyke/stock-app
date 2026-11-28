@@ -83,18 +83,41 @@ class CartNotifier extends AsyncNotifier<Cart> {
   Future<void> setQuantity(String variantId, int quantity) =>
       _run(() => quantity, variantId);
 
+  /// Whose cart this is; null when signed out.
+  String? get ownerId => _signedInUserId();
+
+  /// Puts back a removed item: sets [variantId] to [quantity] only if
+  /// [ownerId] is still signed in and the cart holds none of it, so it never
+  /// overwrites a newer choice or touches someone else's cart.
+  Future<void> restore(
+    String variantId,
+    int quantity, {
+    required String ownerId,
+  }) => _run(
+    () =>
+        _signedInUserId() == ownerId &&
+            (state.value?.quantityOf(variantId) ?? 0) == 0
+        ? quantity
+        : null,
+    variantId,
+  );
+
   Future<void> refresh() async {
     ref.invalidateSelf();
     await future;
   }
 
-  Future<void> _run(int Function() quantity, String variantId) {
+  /// Queues one change. A null [quantity], worked out when its turn comes,
+  /// means there is nothing to do.
+  Future<void> _run(int? Function() quantity, String variantId) {
     final done = _queue.then((_) async {
       final userId = _signedInUserId();
       if (userId == null) return;
+      final wanted = quantity();
+      if (wanted == null) return;
       final cart = await ref
           .read(cartRepositoryProvider)
-          .set(variantId, quantity());
+          .set(variantId, wanted);
       if (_signedInUserId() == userId) state = AsyncData(cart);
     });
     _queue = done.catchError((Object _) {});

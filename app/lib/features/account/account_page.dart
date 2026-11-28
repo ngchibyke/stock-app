@@ -11,6 +11,7 @@ import '../../core/session/me.dart';
 import '../../core/session/session_controller.dart';
 import '../../core/strings.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/ui/springy.dart';
 import '../../core/ui/states.dart';
 import '../auth/auth_errors.dart';
 import '../buy/buy_strings.dart';
@@ -246,26 +247,30 @@ class _LinkRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(Tokens.radius),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: Tokens.minTap),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: Tokens.s2,
-              vertical: Tokens.s2,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    label,
-                    style: Theme.of(context).textTheme.bodyLarge,
+      child: Springy(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(Tokens.radius),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: Tokens.minTap),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: Tokens.s2,
+                vertical: Tokens.s2,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
                   ),
-                ),
-                ExcludeSemantics(child: Icon(icon, color: context.tokens.mute)),
-              ],
+                  ExcludeSemantics(
+                    child: Icon(icon, color: context.tokens.mute),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

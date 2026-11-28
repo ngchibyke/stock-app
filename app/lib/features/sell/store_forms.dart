@@ -11,6 +11,7 @@ import 'sell_providers.dart';
 import 'sell_repository.dart';
 import 'sell_strings.dart';
 import 'sell_widgets.dart';
+import '../../core/ui/pop_chip.dart';
 
 /// A phone field's limit, as the sign-up and address forms: digits, at most 11.
 final TextInputFormatter _phoneDigits = FilteringTextInputFormatter.allow(
@@ -120,10 +121,13 @@ class _CreateStorePageState extends ConsumerState<CreateStorePage>
               runSpacing: Tokens.s2,
               children: [
                 for (final d in districts)
-                  ChoiceChip(
-                    label: Text(d.name),
+                  PopChip(
                     selected: _district == d.id,
-                    onSelected: (_) => setState(() => _district = d.id),
+                    child: ChoiceChip(
+                      label: Text(d.name),
+                      selected: _district == d.id,
+                      onSelected: (_) => setState(() => _district = d.id),
+                    ),
                   ),
               ],
             ),

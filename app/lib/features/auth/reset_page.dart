@@ -12,6 +12,7 @@ import '../../core/ui/states.dart';
 import 'auth_errors.dart';
 import 'auth_repository.dart';
 import 'countdown.dart';
+import '../../core/ui/springy.dart';
 
 const int _codeLength = 6;
 const int _passwordMin = 10;
@@ -297,15 +298,18 @@ class _ResetPageState extends ConsumerState<ResetPage>
             onPressed: _submit,
           ),
           const SizedBox(height: Tokens.s3),
-          TextButton(
-            key: const ValueKey('resend-button'),
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-            onPressed: done && !_busy && !_resending ? _resend : null,
-            child: Text(
-              done
-                  ? Strings.resend
-                  : Strings.resendIn(_countdown.remainingSecs),
-              textAlign: TextAlign.center,
+          Springy(
+            enabled: done && !_busy && !_resending,
+            child: TextButton(
+              key: const ValueKey('resend-button'),
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: done && !_busy && !_resending ? _resend : null,
+              child: Text(
+                done
+                    ? Strings.resend
+                    : Strings.resendIn(_countdown.remainingSecs),
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
         ],

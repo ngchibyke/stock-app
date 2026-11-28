@@ -9,11 +9,15 @@ import '../../core/paths.dart';
 import '../../core/strings.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/ui/pressable.dart';
+import '../../core/ui/hold_button.dart';
+import '../../core/ui/spring_dialog.dart';
+import '../../core/ui/rolling_number.dart';
 import '../../core/ui/states.dart';
 import '../buy/buy_strings.dart';
 import '../buy/checkout_page.dart';
 import 'cart.dart';
 import 'cart_repository.dart';
+import '../../core/ui/springy.dart';
 
 /// The cart, grouped by store. Every amount on it is the server's.
 class CartPage extends ConsumerStatefulWidget {
@@ -27,47 +31,88 @@ class _CartPageState extends ConsumerState<CartPage> {
   // Lines waiting on the server, so one cannot be changed twice at once.
   final Set<String> _busy = {};
 
-  Future<void> _set(CartLine line, int quantity) async {
-    if (_busy.contains(line.variantId)) return;
-    if (quantity == 0 && line.available && !await _confirmRemove(line)) return;
-    if (!mounted) return;
+  static String _updateError(Object e) =>
+      // 404: the product or its store went away since the cart loaded.
+      e is ApiError && e.status == 404
+      ? Strings.noLongerBuyable
+      : Strings.cartUpdateFailed;
+
+  static void _say(ScaffoldMessengerState messenger, SnackBar bar) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(bar);
+  }
+
+  /// True once the server has taken the change.
+  Future<bool> _set(CartLine line, int quantity) async {
+    if (_busy.contains(line.variantId)) return false;
     setState(() => _busy.add(line.variantId));
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref
           .read(cartProvider.notifier)
           .setQuantity(line.variantId, quantity);
+      return true;
     } catch (e) {
-      if (!mounted) return;
-      // 404: the product or its store went away since the cart loaded.
-      final gone = e is ApiError && e.status == 404;
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              gone ? Strings.noLongerBuyable : Strings.cartUpdateFailed,
-            ),
-          ),
-        );
+      if (mounted) _say(messenger, SnackBar(content: Text(_updateError(e))));
+      return false;
     } finally {
       if (mounted) setState(() => _busy.remove(line.variantId));
     }
   }
 
+  /// Removes a line and offers to put it back. [ask] confirms first, for
+  /// people who could not be asked to hold the control.
+  Future<void> _remove(CartLine line, {required bool ask}) async {
+    if (_busy.contains(line.variantId)) return;
+    if (ask && !await _confirmRemove(line)) return;
+    if (!mounted) return;
+    // Taken now: Undo may be pressed after this page has gone.
+    final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final owner = ref.read(cartProvider.notifier).ownerId;
+    if (!await _set(line, 0)) return;
+    // An item that can no longer be bought cannot be added again.
+    if (!line.available || owner == null) return;
+    _say(
+      messenger,
+      SnackBar(
+        content: Text(Strings.removedItem(line.productName)),
+        duration: const Duration(seconds: 6),
+        persist: false,
+        action: SnackBarAction(
+          label: Strings.undo,
+          onPressed: () async {
+            try {
+              await container
+                  .read(cartProvider.notifier)
+                  .restore(line.variantId, line.quantity, ownerId: owner);
+            } catch (e) {
+              _say(messenger, SnackBar(content: Text(_updateError(e))));
+            }
+          },
+        ),
+      ),
+    );
+  }
+
   Future<bool> _confirmRemove(CartLine line) async {
-    final yes = await showDialog<bool>(
+    final yes = await showSpringDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(Strings.removeItemQuestion(line.productName)),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text(Strings.cancel),
+          Springy(
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text(Strings.cancel),
+            ),
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text(Strings.remove),
+          Springy(
+            child: FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text(Strings.remove),
+            ),
           ),
         ],
       ),
@@ -91,6 +136,7 @@ class _CartPageState extends ConsumerState<CartPage> {
           cart: value,
           busy: _busy,
           onSet: _set,
+          onRemove: _remove,
         ),
         AsyncError() => ErrorState(
           message: Strings.cartLoadFailed,
@@ -112,11 +158,17 @@ class _CartPageState extends ConsumerState<CartPage> {
 }
 
 class _Filled extends StatelessWidget {
-  const _Filled({required this.cart, required this.busy, required this.onSet});
+  const _Filled({
+    required this.cart,
+    required this.busy,
+    required this.onSet,
+    required this.onRemove,
+  });
 
   final Cart cart;
   final Set<String> busy;
   final void Function(CartLine line, int quantity) onSet;
+  final void Function(CartLine line, {required bool ask}) onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -164,6 +216,8 @@ class _Filled extends StatelessWidget {
                           line: line,
                           busy: busy.contains(line.variantId),
                           onSet: (q) => onSet(line, q),
+                          onRemove: ({required ask}) =>
+                              onRemove(line, ask: ask),
                         ),
                       ],
                     ],
@@ -230,11 +284,13 @@ class _Line extends StatelessWidget {
     required this.line,
     required this.busy,
     required this.onSet,
+    required this.onRemove,
   });
 
   final CartLine line;
   final bool busy;
   final ValueChanged<int> onSet;
+  final void Function({required bool ask}) onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -295,7 +351,9 @@ class _Line extends StatelessWidget {
                 _Stepper(
                   quantity: line.quantity,
                   busy: busy,
+                  name: line.productName,
                   onMinus: () => onSet(line.quantity - 1),
+                  onRemove: onRemove,
                   onPlus: () => onSet(line.quantity + 1),
                 ),
               ],
@@ -311,12 +369,20 @@ class _Line extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                TextButton(
-                  onPressed: busy ? null : () => onSet(0),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(Tokens.minTap, Tokens.minTap),
+                HoldButton(
+                  semanticLabel: Strings.removeItemLabel(line.productName),
+                  hint: Strings.holdToRemove,
+                  onHeld: busy ? null : () => onRemove(ask: false),
+                  onAssistive: busy ? null : () => onRemove(ask: true),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Tokens.s3),
+                    child: Text(
+                      Strings.remove,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: tokens.errorText,
+                      ),
+                    ),
                   ),
-                  child: const Text(Strings.remove),
                 ),
               ],
             ),
@@ -327,16 +393,20 @@ class _Line extends StatelessWidget {
 }
 
 /// Minus, the count, plus. The count only changes when the server answers.
-class _Stepper extends StatelessWidget {
+class _Stepper extends StatefulWidget {
   const _Stepper({
     required this.quantity,
     required this.busy,
+    required this.name,
     required this.onMinus,
     required this.onPlus,
+    required this.onRemove,
   });
 
   final int quantity;
   final bool busy;
+  final String name;
+  final void Function({required bool ask}) onRemove;
   final VoidCallback onMinus;
   final VoidCallback onPlus;
 
@@ -344,7 +414,24 @@ class _Stepper extends StatelessWidget {
   static const max = 100;
 
   @override
+  State<_Stepper> createState() => _StepperState();
+}
+
+class _StepperState extends State<_Stepper> {
+  /// The last quantity seen while not waiting, so the number rolls where the
+  /// buyer can see it once the server has answered.
+  late int _shown = widget.quantity;
+
+  @override
+  void didUpdateWidget(_Stepper old) {
+    super.didUpdateWidget(old);
+    if (!widget.busy) _shown = widget.quantity;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final _Stepper(:quantity, :busy, :name, :onMinus, :onPlus, :onRemove) =
+        widget;
     final tokens = context.tokens;
     Widget button(IconData icon, String label, VoidCallback? onTap) =>
         Pressable(
@@ -373,26 +460,53 @@ class _Stepper extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          button(Icons.remove, Strings.decreaseQuantity, busy ? null : onMinus),
+          // Taking the last one away removes the line, so it must be held.
+          if (_shown > 1)
+            button(
+              Icons.remove,
+              Strings.decreaseQuantity,
+              busy ? null : onMinus,
+            )
+          else
+            HoldButton(
+              semanticLabel: Strings.removeItemLabel(name),
+              hint: Strings.holdToRemove,
+              radius: Tokens.minTap / 2,
+              onHeld: busy ? null : () => onRemove(ask: false),
+              onAssistive: busy ? null : () => onRemove(ask: true),
+              child: Icon(
+                Icons.delete_outline,
+                size: 20,
+                color: busy ? tokens.line : tokens.ink,
+              ),
+            ),
           SizedBox(
             width: 28,
-            child: busy
-                ? const Center(
-                    child: SizedBox.square(
-                      dimension: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                : Text(
-                    '$quantity',
-                    textAlign: TextAlign.center,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Visibility(
+                  visible: !busy,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  maintainSize: true,
+                  child: RollingNumber(
+                    value: _shown,
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
+                ),
+                if (busy)
+                  const SizedBox.square(
+                    dimension: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+              ],
+            ),
           ),
           button(
             Icons.add,
             Strings.increaseQuantity,
-            busy || quantity >= max ? null : onPlus,
+            busy || quantity >= _Stepper.max ? null : onPlus,
           ),
         ],
       ),

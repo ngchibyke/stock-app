@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,6 +12,8 @@ import '../../core/api/api_error.dart';
 import '../../core/format/money.dart';
 import '../../core/strings.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/ui/pop_chip.dart';
+import '../../core/ui/springy.dart';
 import '../../core/ui/states.dart';
 import '../cart/cart_button.dart';
 import '../cart/cart_repository.dart';
@@ -106,6 +110,16 @@ class _LoadedState extends ConsumerState<_Loaded> {
   final GlobalKey _addKey = GlobalKey();
   bool _adding = false;
 
+  /// The button shows its tick until this timer ends.
+  bool _added = false;
+  Timer? _tick;
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
   ProductDetail get _p => widget.product;
 
   /// Every attribute name the variants use, sorted.
@@ -130,13 +144,20 @@ class _LoadedState extends ConsumerState<_Loaded> {
 
   Future<void> _add(Variant v) async {
     if (_adding) return;
-    setState(() => _adding = true);
-    HapticFeedback.lightImpact();
+    _tick?.cancel();
+    setState(() {
+      _adding = true;
+      _added = false;
+    });
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(cartProvider.notifier).add(v.id);
       if (!mounted) return;
       _flyToCart();
+      setState(() => _added = true);
+      _tick = Timer(const Duration(milliseconds: 1200), () {
+        if (mounted) setState(() => _added = false);
+      });
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(const SnackBar(content: Text(Strings.addedToCart)));
@@ -304,15 +325,18 @@ class _LoadedState extends ConsumerState<_Loaded> {
                         runSpacing: Tokens.s2,
                         children: [
                           for (final value in _values(key))
-                            ChoiceChip(
-                              label: Text(value),
+                            PopChip(
                               selected: _chosen[key] == value,
-                              materialTapTargetSize:
-                                  MaterialTapTargetSize.padded,
-                              onSelected: (_) {
-                                HapticFeedback.selectionClick();
-                                setState(() => _chosen[key] = value);
-                              },
+                              child: ChoiceChip(
+                                label: Text(value),
+                                selected: _chosen[key] == value,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.padded,
+                                onSelected: (_) {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _chosen[key] = value);
+                                },
+                              ),
                             ),
                         ],
                       ),
@@ -382,19 +406,22 @@ class _LoadedState extends ConsumerState<_Loaded> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  TextButton(
-                    onPressed: () => openProductChat(context, ref, _p.id),
-                    child: const Text(ChatStrings.askSeller),
-                  ),
-                  FilledButton(
-                    key: _addKey,
-                    onPressed: variant == null || soldOut || _adding
-                        ? null
-                        : () => _add(variant),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(Tokens.minTap + 4),
+                  Springy(
+                    child: TextButton(
+                      onPressed: () => openProductChat(context, ref, _p.id),
+                      child: const Text(ChatStrings.askSeller),
                     ),
-                    child: const Text(Strings.addToCart),
+                  ),
+                  KeyedSubtree(
+                    key: _addKey,
+                    child: LoadingButton(
+                      label: Strings.addToCart,
+                      loading: _adding,
+                      done: _added,
+                      onPressed: variant == null || soldOut
+                          ? null
+                          : () => _add(variant),
+                    ),
                   ),
                 ],
               ),

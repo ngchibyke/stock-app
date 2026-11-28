@@ -2,7 +2,10 @@
 /// from parameters, never from literals.
 abstract final class Strings {
   // Brand.
-  static const String wordmark = 'MARKET';
+  static const String wordmark = 'STALLWAY';
+
+  /// The name as the phone shows it outside the app.
+  static const String appName = 'Stallway';
 
   // The four states (loading, empty, error, offline).
   static const String loading = 'Loading';
@@ -72,6 +75,7 @@ abstract final class Strings {
   // The address book.
   static const String cancel = 'Cancel';
   static const String delete = 'Delete';
+  static const String holdToDelete = 'Hold to delete';
   static const String addAddress = 'Add an address';
   static const String addressesEmptyTitle = 'No addresses yet';
   static const String addressesEmptyBody =
@@ -228,6 +232,10 @@ abstract final class Strings {
   static const String goToMarket = 'Go to the market';
   static const String noLongerAvailable = 'No longer available';
   static const String remove = 'Remove';
+  static const String holdToRemove = 'Hold to remove';
+  static const String undo = 'Undo';
+  static String removedItem(String name) => 'Removed $name';
+  static String removeItemLabel(String name) => 'Remove $name';
   static String removeItemQuestion(String name) => 'Remove $name?';
   static const String increaseQuantity = 'Add one';
   static const String decreaseQuantity = 'Take one away';

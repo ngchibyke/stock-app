@@ -7,7 +7,7 @@
     <!-- Needed from Android 13 to show a notice as a notification; asked for after the first paid order. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
-        android:label="Market"
+        android:label="Stallway"
         android:allowBackup="false"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

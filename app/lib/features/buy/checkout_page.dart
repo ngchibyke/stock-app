@@ -20,6 +20,7 @@ import 'buy_strings.dart';
 import 'inbox.dart';
 import 'orders_pages.dart';
 import 'payment_page.dart';
+import '../../core/ui/springy.dart';
 
 /// A random key for one checkout attempt: 32 hex characters, no personal data.
 String newIdempotencyKey() {
@@ -223,12 +224,14 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 ),
               ),
             ),
-          OutlinedButton(
-            onPressed: () async {
-              await context.push(newAddressPath);
-              ref.invalidate(addressesProvider);
-            },
-            child: const Text(BuyStrings.addAddress),
+          Springy(
+            child: OutlinedButton(
+              onPressed: () async {
+                await context.push(newAddressPath);
+                ref.invalidate(addressesProvider);
+              },
+              child: const Text(BuyStrings.addAddress),
+            ),
           ),
         ],
       ),

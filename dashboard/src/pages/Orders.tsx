@@ -146,7 +146,7 @@ function OrderDrawer({ id, onClose }: { id: string | null; onClose: () => void }
       label: "Release now",
       summary: o && (
         <>
-          Pay out this order now. Items <Money kobo={o.items_total_kobo} />, less the market's cut <Money kobo={o.platform_cut_kobo} /> ({o.platform_cut_bps / 100}%), leaves the seller{" "}
+          Pay out this order now. Items <Money kobo={o.items_total_kobo} />, less Stallway's cut <Money kobo={o.platform_cut_kobo} /> ({o.platform_cut_bps / 100}%), leaves the seller{" "}
           <strong><Money kobo={sellerGets} /></strong> before payment fees.
         </>
       ),
@@ -157,7 +157,7 @@ function OrderDrawer({ id, onClose }: { id: string | null; onClose: () => void }
       danger: true,
       summary: o && (
         <>
-          Return <strong><Money kobo={o.items_total_kobo + o.delivery_fee_kobo} /></strong> (items and delivery) to the buyer. The seller is not paid. The market absorbs the collection fee.
+          Return <strong><Money kobo={o.items_total_kobo + o.delivery_fee_kobo} /></strong> (items and delivery) to the buyer. The seller is not paid. Stallway absorbs the collection fee.
         </>
       ),
     },

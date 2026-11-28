@@ -2,10 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/tokens.dart';
+import 'springy.dart';
 
 /// Anything tappable that is not a stock Material button.
 ///
-/// It answers the finger at once: a slight press-in (0.97) and a faint tint
+/// It answers the finger at once: a springy squash and a faint tint
 /// over 90 ms, both dropped with reduced motion. [haptic] adds a light tap
 /// for primary actions. Disabled when [onTap] is null.
 class Pressable extends StatefulWidget {
@@ -62,10 +63,8 @@ class _PressableState extends State<Pressable> {
           onTapUp: enabled ? (_) => _setDown(false) : null,
           onTapCancel: () => _setDown(false),
           onTap: enabled ? _tap : null,
-          child: AnimatedScale(
-            scale: pressed && !still ? 0.97 : 1,
-            duration: duration,
-            curve: Curves.easeOut,
+          child: Springy(
+            enabled: enabled,
             child: AnimatedContainer(
               duration: duration,
               foregroundDecoration: BoxDecoration(

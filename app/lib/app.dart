@@ -10,6 +10,7 @@ import 'core/strings.dart';
 import 'core/theme/theme.dart';
 import 'core/theme/tokens.dart';
 import 'router.dart';
+import 'core/ui/springy.dart';
 
 /// No automatic retry for any provider: a failure is shown to the person (with
 /// the screen's own retry), not hidden behind silent retries.
@@ -48,7 +49,7 @@ class MarketApp extends ConsumerWidget {
     final config = ref.watch(appConfigProvider).value;
 
     return MaterialApp.router(
-      title: Strings.wordmark,
+      title: Strings.appName,
       theme: lightTheme(),
       darkTheme: darkTheme(),
       routerConfig: router,
@@ -143,12 +144,14 @@ class GateNotice extends StatelessWidget {
                 ),
                 if (onUpdate != null) ...[
                   const SizedBox(height: Tokens.s4),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, Tokens.minTap),
+                  Springy(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, Tokens.minTap),
+                      ),
+                      onPressed: onUpdate,
+                      child: const Text(Strings.updateNow),
                     ),
-                    onPressed: onUpdate,
-                    child: const Text(Strings.updateNow),
                   ),
                 ],
               ],

@@ -29,7 +29,7 @@ What a first run on a device should check:
 ## Selling
 
 The selling area (`lib/features/sell/`, design `docs/superpowers/specs/2026-11-26-07e2-selling-app-design.md`)
-starts from Account: **Sell on Abuja Market** for someone with no seller side, **My stores** for a
+starts from Account: **Sell on Stallway** for someone with no seller side, **My stores** for a
 seller or team member. Nothing in it has been run on a device. What a device run should check:
 
 - the guided camera on a real phone: permission prompt wording, the square frame against the real
@@ -161,6 +161,24 @@ see `docs/release/release-howto.md`), signed in, on 4G not Wi-Fi:
       flight, no drift in the room.
 - [ ] Airplane mode after one visit: the market shows from cache with the
       offline line; opening a room shows its error with a retry.
+
+### Controls checklist
+
+On the same phone, release build:
+
+- [ ] Buttons, chips, rows and tabs squash on touch and spring back.
+- [ ] "Add to cart" shows the spinner, draws a tick and one halo, then returns.
+- [ ] The cart number rolls and the bag and badge move; nothing moves while the
+      app is first loading.
+- [ ] Holding the bin removes after the red sweep; letting go early does not;
+      Undo puts the item back.
+- [ ] Scrolling the cart or address list with a finger on a bin removes nothing.
+- [ ] A wrong form entry shakes the field once; code digits pop in.
+- [ ] Popups spring in.
+- [ ] TalkBack: removing a cart item and deleting an address ask first.
+- [ ] Remove animations on: no squash, wobble or roll; the hold still takes
+      its full time.
+- [ ] No dropped frames with the performance overlay on.
 
 ## Releasing
 

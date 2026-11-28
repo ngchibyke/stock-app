@@ -134,6 +134,45 @@ void main() {
       expect(container.read(cartProvider).value!.count, 2);
     });
 
+    test('restore_puts_a_removed_item_back', () async {
+      final (container, _, repo) = await start();
+      final cart = container.read(cartProvider.notifier);
+      final owner = cart.ownerId!;
+      await cart.setQuantity('v1', 0);
+      await cart.restore('v1', 2, ownerId: owner);
+      expect(repo.sets, [('v1', 0), ('v1', 2)]);
+    });
+
+    test('restore_leaves_a_newer_quantity_alone', () async {
+      final (container, _, repo) = await start();
+      final cart = container.read(cartProvider.notifier);
+      final owner = cart.ownerId!;
+      await cart.setQuantity('v1', 0);
+      await cart.add('v1');
+      await cart.restore('v1', 2, ownerId: owner);
+      expect(repo.sets, [('v1', 0), ('v1', 1)]);
+    });
+
+    test('restore_does_nothing_for_another_user', () async {
+      final (container, _, repo) = await start();
+      final cart = container.read(cartProvider.notifier);
+      await cart.setQuantity('v1', 0);
+      await cart.restore('v1', 2, ownerId: 'someone-else');
+      expect(repo.sets, [('v1', 0)]);
+    });
+
+    test('restore_does_nothing_after_sign_out', () async {
+      final (container, h, repo) = await start();
+      final owner = container.read(cartProvider.notifier).ownerId!;
+      h.adapter.reply(200, <String, dynamic>{});
+      await container.read(sessionProvider.notifier).signOut();
+      await container.read(cartProvider.future);
+      await container
+          .read(cartProvider.notifier)
+          .restore('v1', 2, ownerId: owner);
+      expect(repo.sets, isEmpty);
+    });
+
     test('cart_is_dropped_on_sign_out', () async {
       final (container, h, repo) = await start();
       expect(container.read(cartProvider).value!.count, 2);

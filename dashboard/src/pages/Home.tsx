@@ -95,7 +95,7 @@ export function Home() {
                   <Counter to={total} />
                 </div>
                 <div className="muted" style={{ marginTop: 4 }}>
-                  {total === 0 ? "Nothing is waiting. The market is running clean." : `${tiles.length - clear} of ${tiles.length} checks need a person. Start with the highlighted ones.`}
+                  {total === 0 ? "Nothing is waiting. Stallway is running clean." : `${tiles.length - clear} of ${tiles.length} checks need a person. Start with the highlighted ones.`}
                 </div>
               </div>
               <Ring clear={clear} of={tiles.length} />

@@ -9,6 +9,7 @@ import '../../core/ui/brand_header.dart';
 import '../../core/ui/states.dart';
 import 'auth_errors.dart';
 import 'auth_repository.dart';
+import '../../core/ui/springy.dart';
 
 /// Ask for a password-reset code.
 ///
@@ -108,10 +109,12 @@ class _ForgotPageState extends ConsumerState<ForgotPage> {
             onPressed: _submit,
           ),
           const SizedBox(height: Tokens.s3),
-          TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-            onPressed: widget.onBack,
-            child: const Text(Strings.backToSignIn),
+          Springy(
+            child: TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: widget.onBack,
+              child: const Text(Strings.backToSignIn),
+            ),
           ),
         ],
       ),

@@ -113,7 +113,7 @@ export function Shell() {
           <span className="brand-mark" aria-hidden="true">
             <Icon name="store" size={16} interactive={false} />
           </span>
-          <strong className="topbar-title">Market</strong>
+          <strong className="topbar-title">Stallway</strong>
           <span style={{ marginLeft: "auto" }}>
             <IconButton icon="search" label="Search" onClick={() => setPaletteOpen(true)} />
           </span>
@@ -139,7 +139,7 @@ export function Shell() {
           <motion.span className="brand-mark" whileHover={{ rotate: 12, scale: 1.08 }} whileTap={{ scale: 0.9 }} transition={spring.bouncy}>
             <Icon name="store" size={18} interactive={false} />
           </motion.span>
-          {!slim && <span>Market</span>}
+          {!slim && <span>Stallway</span>}
           {mobile && (
             <span style={{ marginLeft: "auto" }}>
               <IconButton icon="x" label="Close menu" onClick={() => setNavOpen(false)} />

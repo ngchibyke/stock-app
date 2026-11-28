@@ -19,6 +19,7 @@ import 'sell_models.dart';
 import 'sell_repository.dart';
 import 'sell_strings.dart';
 import 'sell_widgets.dart';
+import '../../core/ui/springy.dart';
 
 final listingsProvider = FutureProvider.autoDispose
     .family<List<Listing>, String>(
@@ -47,13 +48,15 @@ class ProductsTab extends ConsumerWidget {
     return Scaffold(
       backgroundColor: context.tokens.bg,
       appBar: sellRootAppBar(context, SellStrings.tabProducts),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          await pushPage<void>(context, ProductFormPage(store: store));
-          ref.invalidate(listingsProvider(store.slug));
-        },
-        icon: const Icon(Icons.add),
-        label: const Text(SellStrings.addProduct),
+      floatingActionButton: Springy(
+        child: FloatingActionButton.extended(
+          onPressed: () async {
+            await pushPage<void>(context, ProductFormPage(store: store));
+            ref.invalidate(listingsProvider(store.slug));
+          },
+          icon: const Icon(Icons.add),
+          label: const Text(SellStrings.addProduct),
+        ),
       ),
       body: AsyncBody<List<Listing>>(
         value: listings,
@@ -448,16 +451,18 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage>
                       ),
                   ],
                   if (_editing == null)
-                    TextButton.icon(
-                      onPressed: () => setState(
-                        () => _variants.add(
-                          _VariantRow(
-                            stock: {for (final b in _branches) b.id: 0},
+                    Springy(
+                      child: TextButton.icon(
+                        onPressed: () => setState(
+                          () => _variants.add(
+                            _VariantRow(
+                              stock: {for (final b in _branches) b.id: 0},
+                            ),
                           ),
                         ),
+                        icon: const Icon(Icons.add),
+                        label: const Text(SellStrings.addVariant),
                       ),
-                      icon: const Icon(Icons.add),
-                      label: const Text(SellStrings.addVariant),
                     ),
                   if (_editing != null && _role.isManagerUp)
                     SwitchListTile(
@@ -487,11 +492,13 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage>
                   ),
                   if (_editing != null && _role.isManagerUp) ...[
                     const SizedBox(height: Tokens.s2),
-                    TextButton(
-                      onPressed: busy ? null : _delete,
-                      child: Text(
-                        SellStrings.deleteProduct,
-                        style: TextStyle(color: context.tokens.errorText),
+                    Springy(
+                      child: TextButton(
+                        onPressed: busy ? null : _delete,
+                        child: Text(
+                          SellStrings.deleteProduct,
+                          style: TextStyle(color: context.tokens.errorText),
+                        ),
                       ),
                     ),
                   ],

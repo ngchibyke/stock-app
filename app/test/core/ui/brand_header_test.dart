@@ -8,7 +8,36 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/pump_app.dart';
 
+/// Whether touching [f] squashes the control around it.
+Future<void> _expectSquash(WidgetTester tester, Finder f) async {
+  final g = await tester.startGesture(tester.getCenter(f));
+  await tester.pump();
+  final scales = tester.widgetList<AnimatedScale>(
+    find.ancestor(of: f, matching: find.byType(AnimatedScale)),
+  );
+  expect(scales.map((s) => s.scale), contains(0.96));
+  await g.cancel();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
 void main() {
+  testWidgets('the_back_button_squashes_on_touch', (tester) async {
+    await pumpApp(tester, const SizedBox(), scaffold: false);
+    final context = tester.element(find.byType(SizedBox));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const BrandHeaderScaffold(
+          title: 'Welcome back',
+          subtitle: 'Sign in',
+          showBack: true,
+          child: Text('the form'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _expectSquash(tester, find.byIcon(Icons.arrow_back));
+  });
+
   testWidgets(
     'the_header_shows_title_and_subtitle_and_the_sheet_holds_the_child',
     (tester) async {

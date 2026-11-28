@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/api/api_error.dart';
 import '../../core/strings.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/ui/springy.dart';
 
 /// Plain words for a failed auth call. The person never sees a server code or
 /// the server's own wording; every message is from [Strings].
@@ -65,10 +66,12 @@ class AuthErrorBanner extends StatelessWidget {
           ),
         ),
         if (onRetry != null)
-          TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-            onPressed: onRetry,
-            child: const Text(Strings.retry),
+          Springy(
+            child: TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: onRetry,
+              child: const Text(Strings.retry),
+            ),
           ),
       ],
     );

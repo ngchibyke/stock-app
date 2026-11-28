@@ -6,6 +6,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/ui/pressable.dart';
 import 'location_check.dart';
 import 'location_prefs.dart';
+import '../../core/ui/springy.dart';
 
 /// Asks once whether we may check the phone's rough location, and tells a
 /// phone outside the FCT that we are coming soon. Ordering is untouched:
@@ -128,14 +129,18 @@ class _AskSheet extends StatelessWidget {
             const SizedBox(height: Tokens.s2),
             Text(Strings.locationAskBody, style: theme.textTheme.bodyLarge),
             const SizedBox(height: Tokens.s5),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text(Strings.locationAllow),
+            Springy(
+              child: FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text(Strings.locationAllow),
+              ),
             ),
             const SizedBox(height: Tokens.s2),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text(Strings.locationNotNow),
+            Springy(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text(Strings.locationNotNow),
+              ),
             ),
           ],
         ),

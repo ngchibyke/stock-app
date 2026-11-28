@@ -10,6 +10,7 @@ import '../../core/ui/states.dart';
 import 'auth_errors.dart';
 import 'auth_repository.dart';
 import 'pending_credential.dart';
+import '../../core/ui/springy.dart';
 
 const int _passwordMin = 10;
 const int _passwordMax = 128;
@@ -180,10 +181,12 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
               onPressed: _submit,
             ),
             const SizedBox(height: Tokens.s3),
-            TextButton(
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              onPressed: widget.onSignIn,
-              child: const Text(Strings.signInInstead),
+            Springy(
+              child: TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: widget.onSignIn,
+                child: const Text(Strings.signInInstead),
+              ),
             ),
           ],
         ),

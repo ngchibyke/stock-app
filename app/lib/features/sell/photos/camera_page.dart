@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/ui/pressable.dart';
 import '../sell_strings.dart';
+import '../../../core/ui/springy.dart';
 
 typedef CameraFactory = Future<CameraController> Function();
 
@@ -159,10 +160,12 @@ class _GuidedCameraPageState extends State<GuidedCameraPage> {
         surfaceTintColor: black,
         actions: [
           if (_controller != null)
-            IconButton(
-              tooltip: SellStrings.flash,
-              onPressed: _toggleFlash,
-              icon: Icon(_flash ? Icons.flash_auto : Icons.flash_off),
+            Springy(
+              child: IconButton(
+                tooltip: SellStrings.flash,
+                onPressed: _toggleFlash,
+                icon: Icon(_flash ? Icons.flash_auto : Icons.flash_off),
+              ),
             ),
         ],
       ),
@@ -287,12 +290,14 @@ Future<void> showPhotoGuide(BuildContext context) => showModalBottomSheet<void>(
           const SizedBox(height: Tokens.s3),
           SizedBox(
             width: double.infinity,
-            child: FilledButton(
-              onPressed: () {
-                HapticFeedback.selectionClick();
-                Navigator.of(context).pop();
-              },
-              child: const Text(SellStrings.guideGotIt),
+            child: Springy(
+              child: FilledButton(
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  Navigator.of(context).pop();
+                },
+                child: const Text(SellStrings.guideGotIt),
+              ),
             ),
           ),
         ],

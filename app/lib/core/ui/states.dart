@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../strings.dart';
 import '../theme/tokens.dart';
+import 'drawn_check.dart';
+import 'springy.dart';
+import 'wobble.dart';
 
 /// A grey placeholder block shown while content loads. It pulses gently, and
 /// stands still when the system asks for reduced motion.
@@ -107,7 +110,12 @@ class EmptyState extends StatelessWidget {
           ],
           if (hasAction) ...[
             const SizedBox(height: Tokens.s5),
-            FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+            Springy(
+              child: FilledButton(
+                onPressed: onAction,
+                child: Text(actionLabel!),
+              ),
+            ),
           ],
         ],
       ),
@@ -153,9 +161,11 @@ class ErrorState extends StatelessWidget {
               label: Strings.retry,
               excludeSemantics: true,
               onTap: onRetry,
-              child: OutlinedButton(
-                onPressed: onRetry,
-                child: const Text(Strings.retry),
+              child: Springy(
+                child: OutlinedButton(
+                  onPressed: onRetry,
+                  child: const Text(Strings.retry),
+                ),
               ),
             ),
           ],
@@ -166,44 +176,66 @@ class ErrorState extends StatelessWidget {
 }
 
 /// A full-width primary button that shows progress and ignores taps while
-/// [loading].
+/// [loading]. [done] swaps the label for a tick that draws itself inside one
+/// soft halo; the button stays tappable. The caller says when to clear it.
 class LoadingButton extends StatelessWidget {
   const LoadingButton({
     super.key,
     required this.label,
     required this.onPressed,
     this.loading = false,
+    this.done = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool loading;
+  final bool done;
 
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final enabled = onPressed != null && !loading;
+    final ticked = done && !loading;
+    final VoidCallback? tap = enabled
+        ? () {
+            HapticFeedback.lightImpact();
+            onPressed!();
+          }
+        : null;
+
+    // Keeps the button the same size as its idle state.
+    Widget sized(String key, Widget over) => Stack(
+      key: ValueKey(key),
+      alignment: Alignment.center,
+      children: [
+        Opacity(opacity: 0, child: Text(label, textAlign: TextAlign.center)),
+        over,
+      ],
+    );
 
     final Widget content;
-    if (!loading) {
-      content = Text(label, textAlign: TextAlign.center);
+    if (ticked) {
+      content = sized('done', const DrawnCheck(color: Color(0xFFFFFFFF)));
+    } else if (!loading) {
+      content = Text(
+        label,
+        key: const ValueKey('idle'),
+        textAlign: TextAlign.center,
+      );
     } else if (reduceMotion) {
       content = const Text(Strings.loading, textAlign: TextAlign.center);
     } else {
-      content = Stack(
-        alignment: Alignment.center,
-        children: [
-          // Keeps the button the same size as its idle state.
-          Opacity(opacity: 0, child: Text(label, textAlign: TextAlign.center)),
-          const SizedBox(
-            width: 24,
-            height: 24,
-            child: CircularProgressIndicator(
-              strokeWidth: 3,
-              color: Color(0xFFFFFFFF),
-            ),
+      content = sized(
+        'loading',
+        const SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(
+            strokeWidth: 3,
+            color: Color(0xFFFFFFFF),
           ),
-        ],
+        ),
       );
     }
 
@@ -212,11 +244,68 @@ class LoadingButton extends StatelessWidget {
       enabled: enabled,
       label: loading ? '$label, ${Strings.loading}' : label,
       excludeSemantics: true,
-      onTap: enabled ? onPressed : null,
-      child: FilledButton(
-        // A no-op while loading keeps the button looking active but inert.
-        onPressed: onPressed == null ? null : (loading ? () {} : onPressed),
-        child: content,
+      onTap: tap,
+      child: Springy(
+        enabled: enabled,
+        child: Stack(
+          fit: StackFit.passthrough,
+          clipBehavior: Clip.none,
+          children: [
+            FilledButton(
+              // A no-op while loading keeps the button looking active but inert.
+              onPressed: onPressed == null ? null : (tap ?? () {}),
+              child: AnimatedSwitcher(
+                duration: reduceMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 200),
+                transitionBuilder: (child, a) => FadeTransition(
+                  opacity: a,
+                  child: SlideTransition(
+                    position: Tween(
+                      begin: const Offset(0, 0.5),
+                      end: Offset.zero,
+                    ).animate(a),
+                    child: child,
+                  ),
+                ),
+                child: content,
+              ),
+            ),
+            if (ticked && !reduceMotion) const Positioned.fill(child: _Halo()),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One soft ring that spreads out from a button and fades.
+class _Halo extends StatelessWidget {
+  const _Halo();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.tokens.accent;
+    return IgnorePointer(
+      child: TweenAnimationBuilder<double>(
+        key: const Key('success-halo'),
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 450),
+        curve: Curves.easeOut,
+        builder: (_, t, _) => Transform.scale(
+          scaleX: 1 + 0.06 * t,
+          scaleY: 1 + 0.35 * t,
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              shape: StadiumBorder(
+                side: BorderSide(
+                  color: color.withValues(alpha: 0.35 * (1 - t)),
+                  width: 4,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -224,7 +313,7 @@ class LoadingButton extends StatelessWidget {
 
 /// A text field with the app's look: a floating label, a `line` border that
 /// turns accent on focus and shows [errorText] as text on error.
-class AppTextField extends StatelessWidget {
+class AppTextField extends StatefulWidget {
   const AppTextField({
     super.key,
     required this.label,
@@ -261,8 +350,38 @@ class AppTextField extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
 
   @override
+  State<AppTextField> createState() => _AppTextFieldState();
+}
+
+class _AppTextFieldState extends State<AppTextField> {
+  /// Goes up with each new error, which shakes the field once.
+  int _errors = 0;
+
+  @override
+  void didUpdateWidget(AppTextField old) {
+    super.didUpdateWidget(old);
+    final error = widget.errorText;
+    if (error != null && error != old.errorText) _errors++;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return TextField(
+    final AppTextField(
+      :label,
+      :controller,
+      :errorText,
+      :obscure,
+      :keyboardType,
+      :action,
+      :maxLength,
+      :maxLines,
+      :helperText,
+      :capitalization,
+      :formatters,
+      :onChanged,
+      :onSubmitted,
+    ) = widget;
+    final field = TextField(
       controller: controller,
       obscureText: obscure,
       keyboardType: keyboardType,
@@ -288,6 +407,7 @@ class AppTextField extends StatelessWidget {
         helperMaxLines: 4,
       ),
     );
+    return Wobble(trigger: _errors, effect: WobbleEffect.shiver, child: field);
   }
 }
 

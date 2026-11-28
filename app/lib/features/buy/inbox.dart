@@ -16,6 +16,8 @@ import 'buy_repository.dart';
 import 'buy_strings.dart';
 import 'dispute_pages.dart';
 import 'orders_pages.dart';
+import '../../core/ui/springy.dart';
+import '../../core/ui/spring_dialog.dart';
 
 /// The person's notices, newest first, with the unread count. Rebuilt for whoever is
 /// signed in; nothing is kept for a signed-out person.
@@ -53,12 +55,14 @@ class InboxPage extends ConsumerWidget {
         surfaceTintColor: const Color(0x00000000),
         actions: [
           if ((inbox.value?.unread ?? 0) > 0)
-            TextButton(
-              onPressed: () async {
-                await ref.read(inboxRepositoryProvider).markRead(all: true);
-                ref.invalidate(inboxProvider);
-              },
-              child: const Text(BuyStrings.markAllRead),
+            Springy(
+              child: TextButton(
+                onPressed: () async {
+                  await ref.read(inboxRepositoryProvider).markRead(all: true);
+                  ref.invalidate(inboxProvider);
+                },
+                child: const Text(BuyStrings.markAllRead),
+              ),
             ),
         ],
       ),
@@ -80,32 +84,38 @@ class InboxPage extends ConsumerWidget {
                   separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, i) {
                     final n = box.items[i];
-                    return ListTile(
-                      minTileHeight: Tokens.minTap,
-                      title: Text(
-                        n.title,
-                        style: n.read ? null : theme.textTheme.titleSmall,
+                    return Springy(
+                      child: ListTile(
+                        minTileHeight: Tokens.minTap,
+                        title: Text(
+                          n.title,
+                          style: n.read ? null : theme.textTheme.titleSmall,
+                        ),
+                        subtitle: Text(n.body),
+                        leading: n.read
+                            ? null
+                            : Icon(
+                                Icons.circle,
+                                size: 10,
+                                color: tokens.accent,
+                              ),
+                        onTap: () async {
+                          if (!n.read) {
+                            unawaited(
+                              ref
+                                  .read(inboxRepositoryProvider)
+                                  .markRead(ids: [n.id])
+                                  .then((_) => ref.invalidate(inboxProvider)),
+                            );
+                          }
+                          final page = pageForNotice(n);
+                          if (page != null) {
+                            await Navigator.of(context).push<void>(
+                              MaterialPageRoute(builder: (_) => page),
+                            );
+                          }
+                        },
                       ),
-                      subtitle: Text(n.body),
-                      leading: n.read
-                          ? null
-                          : Icon(Icons.circle, size: 10, color: tokens.accent),
-                      onTap: () async {
-                        if (!n.read) {
-                          unawaited(
-                            ref
-                                .read(inboxRepositoryProvider)
-                                .markRead(ids: [n.id])
-                                .then((_) => ref.invalidate(inboxProvider)),
-                          );
-                        }
-                        final page = pageForNotice(n);
-                        if (page != null) {
-                          await Navigator.of(
-                            context,
-                          ).push<void>(MaterialPageRoute(builder: (_) => page));
-                        }
-                      },
                     );
                   },
                 ),
@@ -158,22 +168,26 @@ Future<void> maybeAskForPush(BuildContext context, WidgetRef ref) async {
   if (prefs.getBool(_askedKey) ?? false) return;
   await prefs.setBool(_askedKey, true);
   if (!context.mounted) return;
-  final yes = await showDialog<bool>(
+  final yes = await showSpringDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       title: const Text(BuyStrings.pushTitle),
       content: const Text(BuyStrings.pushBody),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text(BuyStrings.pushNo),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(0, Tokens.minTap),
+        Springy(
+          child: TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text(BuyStrings.pushNo),
           ),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text(BuyStrings.pushYes),
+        ),
+        Springy(
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, Tokens.minTap),
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text(BuyStrings.pushYes),
+          ),
         ),
       ],
     ),

@@ -64,14 +64,13 @@ So "live testing" has two levels. **Level 1** is a closed test on a staging serv
 
 | Placeholder | Where | Replace with |
 |---|---|---|
-| Product name "Market" (display name) and the wordmark `MARKET` | `app/brand.json`, `app/lib/core/strings.dart` (`wordmark`), the splash page | the real name; then `dart run tool/apply_brand.dart` |
-| "Sell on Abuja Market" | `app/lib/features/sell/sell_strings.dart` | the real name (it is hard-coded text) |
+| The name "Stallway" (done in the app and dashboard) | `app/brand.json`, `app/lib/core/strings.dart` (`wordmark`) | confirm the name is cleared with CAC and the trademark registry |
 | Android application id and iOS bundle id `ng.market.market` | `app/brand.json` | your real ids. **Cannot change after the first store upload** |
 | The placeholder icon (a gold M on dusk) | `app/assets/brand/icon.png` | the real logo, square, at least 1024 px |
 | `{{APP_NAME}}`, short and long descriptions, keywords | `docs/release/store-listing.md` | final text; real screenshots (not of placeholder art) |
 | Demo account phones and passwords | `docs/release/review-notes.md` | accounts on the staging server |
 | Support email, privacy URL, terms URL | `APP_SUPPORT_EMAIL`, `APP_PRIVACY_URL`, `APP_TERMS_URL` | real addresses; both stores need the privacy URL |
-| The dashboard's name and look | `dashboard/` | the real name (it says "Market" in places) |
+| The dashboard's look | `dashboard/` | the real logo and styling |
 
 ### Art
 

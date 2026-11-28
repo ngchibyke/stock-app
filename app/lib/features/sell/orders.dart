@@ -14,6 +14,8 @@ import 'sell_models.dart';
 import 'sell_repository.dart';
 import 'sell_strings.dart';
 import 'sell_widgets.dart';
+import '../../core/ui/springy.dart';
+import '../../core/ui/spring_dialog.dart';
 
 enum OrderFilter { toShip, onTheWay, done }
 
@@ -179,9 +181,11 @@ class _OrdersTabState extends ConsumerState<OrdersTab> {
                               if (i == shown.length) {
                                 return Padding(
                                   padding: const EdgeInsets.all(Tokens.s4),
-                                  child: OutlinedButton(
-                                    onPressed: _more ? null : () => _load(),
-                                    child: const Text(SellStrings.loadMore),
+                                  child: Springy(
+                                    child: OutlinedButton(
+                                      onPressed: _more ? null : () => _load(),
+                                      child: const Text(SellStrings.loadMore),
+                                    ),
                                   ),
                                 );
                               }
@@ -254,8 +258,10 @@ class _OrderPageState extends ConsumerState<OrderPage> with BusyAction {
     });
   }
 
-  Future<String?> _askCode() =>
-      showDialog<String>(context: context, builder: (_) => const _CodeDialog());
+  Future<String?> _askCode() => showSpringDialog<String>(
+    context: context,
+    builder: (_) => const _CodeDialog(),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -314,12 +320,14 @@ class _OrderPageState extends ConsumerState<OrderPage> with BusyAction {
                 Text(SellStrings.orderHeld, style: theme.textTheme.bodyLarge),
               if (o.disputeId != null) ...[
                 const SizedBox(height: Tokens.s2),
-                OutlinedButton(
-                  onPressed: () => pushPage<void>(
-                    context,
-                    DisputePage(store: widget.store, disputeId: o.disputeId!),
+                Springy(
+                  child: OutlinedButton(
+                    onPressed: () => pushPage<void>(
+                      context,
+                      DisputePage(store: widget.store, disputeId: o.disputeId!),
+                    ),
+                    child: const Text(SellStrings.disputeOpen),
                   ),
-                  child: const Text(SellStrings.disputeOpen),
                 ),
               ],
               if (error != null) ...[
@@ -381,15 +389,19 @@ class _CodeDialogState extends State<_CodeDialog> {
       onChanged: (_) => setState(() {}),
     ),
     actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text(SellStrings.cancel),
+      Springy(
+        child: TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text(SellStrings.cancel),
+        ),
       ),
-      FilledButton(
-        onPressed: _code.text.length == 6
-            ? () => Navigator.of(context).pop(_code.text)
-            : null,
-        child: const Text(SellStrings.done),
+      Springy(
+        child: FilledButton(
+          onPressed: _code.text.length == 6
+              ? () => Navigator.of(context).pop(_code.text)
+              : null,
+          child: const Text(SellStrings.done),
+        ),
       ),
     ],
   );

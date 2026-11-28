@@ -31,6 +31,26 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
   });
 
+  testWidgets('choosing_a_tab_bounces_its_icon', (tester) async {
+    await _openApp(tester);
+    bool moving() => tester
+        .widgetList<Transform>(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.byKey(const Key('wobble')),
+          ),
+        )
+        .any((t) => !t.transform.isIdentity());
+    expect(moving(), isFalse);
+
+    await tester.tap(find.text(Strings.tabAccount));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(moving(), isTrue);
+    await settle(tester, frames: 30);
+    expect(moving(), isFalse);
+  });
+
   testWidgets('the_account_row_opens_the_address_book', (tester) async {
     await _openApp(tester);
     await tester.tap(find.text(Strings.tabAccount));

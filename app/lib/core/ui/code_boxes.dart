@@ -115,7 +115,7 @@ class _CodeBoxesState extends State<CodeBoxes> {
                                     ),
                                     child: FittedBox(
                                       fit: BoxFit.scaleDown,
-                                      child: Text(
+                                      child: _Digit(
                                         i < text.length ? text[i] : '',
                                         style: theme.textTheme.titleLarge,
                                       ),
@@ -183,6 +183,30 @@ class _CodeBoxesState extends State<CodeBoxes> {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// One digit, which pops into its box as it arrives.
+class _Digit extends StatelessWidget {
+  const _Digit(this.digit, {this.style});
+
+  final String digit;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Text(digit, key: ValueKey(digit), style: style);
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      return ScaleTransition(scale: kAlwaysCompleteAnimation, child: text);
+    }
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 180),
+      // A removed digit goes at once, so deleting never lags.
+      reverseDuration: Duration.zero,
+      switchInCurve: Curves.easeOutBack,
+      transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+      child: text,
     );
   }
 }

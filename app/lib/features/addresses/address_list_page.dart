@@ -10,6 +10,9 @@ import '../../core/ui/states.dart';
 import 'address.dart';
 import 'address_errors.dart';
 import 'address_repository.dart';
+import '../../core/ui/hold_button.dart';
+import '../../core/ui/spring_dialog.dart';
+import '../../core/ui/springy.dart';
 
 /// The person's saved delivery addresses. They are held in memory only and
 /// dropped when this page goes away or the person signs out.
@@ -26,25 +29,34 @@ class _AddressListPageState extends ConsumerState<AddressListPage> {
 
   Future<void> _confirmDelete(Address address) async {
     if (_deleting.contains(address.id)) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showSpringDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text(Strings.deleteConfirmTitle),
         content: const Text(Strings.deleteConfirmBody),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text(Strings.cancel),
+          Springy(
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text(Strings.cancel),
+            ),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text(Strings.delete),
+          Springy(
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text(Strings.delete),
+            ),
           ),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
+    await _delete(address);
+  }
 
+  /// The deletion is final: there is no Undo, and no copy is kept.
+  Future<void> _delete(Address address) async {
+    if (_deleting.contains(address.id)) return;
     setState(() => _deleting.add(address.id));
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -94,9 +106,13 @@ class _AddressListPageState extends ConsumerState<AddressListPage> {
                     separatorBuilder: (_, _) =>
                         const SizedBox(height: Tokens.s3),
                     itemBuilder: (context, i) => _AddressCard(
+                      // By address, so a hold cannot move to another row when
+                      // one above it goes.
+                      key: ValueKey(list[i].id),
                       address: list[i],
                       busy: _deleting.contains(list[i].id),
-                      onDelete: () => _confirmDelete(list[i]),
+                      onDelete: () => _delete(list[i]),
+                      onAssistiveDelete: () => _confirmDelete(list[i]),
                     ),
                   ),
                 ),
@@ -107,11 +123,13 @@ class _AddressListPageState extends ConsumerState<AddressListPage> {
                     Tokens.s4,
                     Tokens.s4,
                   ),
-                  child: FilledButton(
-                    onPressed: () => context.push(newAddressPath),
-                    child: const Text(
-                      Strings.addAddress,
-                      textAlign: TextAlign.center,
+                  child: Springy(
+                    child: FilledButton(
+                      onPressed: () => context.push(newAddressPath),
+                      child: const Text(
+                        Strings.addAddress,
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                   ),
                 ),
@@ -181,14 +199,21 @@ class _SkeletonCard extends StatelessWidget {
 /// One address. Every line wraps, so a long name or street never clips.
 class _AddressCard extends StatelessWidget {
   const _AddressCard({
+    super.key,
     required this.address,
     required this.busy,
     required this.onDelete,
+    required this.onAssistiveDelete,
   });
 
   final Address address;
   final bool busy;
+
+  /// Deletes at once, after the control has been held.
   final VoidCallback onDelete;
+
+  /// Asks first, for people who cannot be asked to hold.
+  final VoidCallback onAssistiveDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -240,10 +265,16 @@ class _AddressCard extends StatelessWidget {
                 ],
               ),
             ),
-            IconButton(
-              tooltip: Strings.deleteAddressFor(address.recipientName),
-              onPressed: busy ? null : onDelete,
-              icon: const Icon(Icons.delete_outline),
+            HoldButton(
+              semanticLabel: Strings.deleteAddressFor(address.recipientName),
+              hint: Strings.holdToDelete,
+              radius: Tokens.minTap / 2,
+              onHeld: busy ? null : onDelete,
+              onAssistive: busy ? null : onAssistiveDelete,
+              child: Icon(
+                Icons.delete_outline,
+                color: busy ? colors.line : colors.ink,
+              ),
             ),
           ],
         ),

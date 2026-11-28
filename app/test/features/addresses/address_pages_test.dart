@@ -18,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../support/app_harness.dart';
 import '../../support/fake_address_repository.dart';
 import '../../support/fakes.dart';
+import '../../support/hold.dart';
 
 /// Opens the app signed in (as `testMe`, "Ada") on the address list.
 Future<AppHarness> _open(
@@ -177,10 +178,13 @@ void main() {
       tester,
     ) async {
       final repo = FakeAddressRepository([testAddress()]);
+      final semantics = tester.ensureSemantics();
       await _open(tester, repo);
-      final delete = find.byTooltip(Strings.deleteAddressFor('Ada Obi'));
+      final delete = find.semantics.byLabel(
+        Strings.deleteAddressFor('Ada Obi'),
+      );
 
-      await tester.tap(delete);
+      tester.semantics.tap(delete);
       await settle(tester);
       expect(find.text(Strings.deleteConfirmTitle), findsOneWidget);
 
@@ -190,7 +194,7 @@ void main() {
       expect(repo.removed, isEmpty);
       expect(find.text('Ada Obi'), findsOneWidget);
 
-      await tester.tap(delete);
+      tester.semantics.tap(delete);
       await settle(tester);
       await tester.tap(find.text(Strings.delete));
       await settle(tester);
@@ -198,6 +202,59 @@ void main() {
       expect(repo.removed, ['a1']);
       expect(find.text('Ada Obi'), findsNothing);
       expect(find.text(Strings.addressesEmptyTitle), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('holding_deletes_without_a_popup', (tester) async {
+      final repo = FakeAddressRepository([testAddress()]);
+      await _open(tester, repo);
+      await hold(
+        tester,
+        find.bySemanticsLabel(Strings.deleteAddressFor('Ada Obi')),
+      );
+      await settle(tester);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(repo.removed, ['a1']);
+      expect(find.text(Strings.undo), findsNothing);
+    });
+
+    testWidgets('a_list_that_moves_mid_hold_deletes_no_other_address', (
+      tester,
+    ) async {
+      final first = Completer<void>();
+      final repo = FakeAddressRepository([
+        testAddress(id: 'A', name: 'Amy'),
+        testAddress(id: 'B', name: 'Ben'),
+        testAddress(id: 'C', name: 'Cat'),
+      ])..onRemove = (id) => id == 'A' ? first.future : Future.value();
+      await _open(tester, repo);
+      Finder bin(String name) =>
+          find.bySemanticsLabel(Strings.deleteAddressFor(name));
+
+      // Amy's deletion is still on its way when Ben's bin is held.
+      await hold(tester, bin('Amy'));
+      final g = await tester.startGesture(tester.getCenter(bin('Ben')));
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump(const Duration(milliseconds: 400));
+      // It lands, and the rows move up under the finger.
+      first.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await g.up();
+      await settle(tester);
+
+      expect(repo.removed, isNot(contains('C')));
+    });
+
+    testWidgets('a_short_tap_deletes_nothing', (tester) async {
+      final repo = FakeAddressRepository([testAddress()]);
+      await _open(tester, repo);
+      await tester.tap(
+        find.bySemanticsLabel(Strings.deleteAddressFor('Ada Obi')),
+      );
+      await settle(tester);
+      expect(repo.removed, isEmpty);
+      expect(find.text(Strings.holdToDelete), findsOneWidget);
     });
 
     testWidgets('a_failed_delete_keeps_the_row_and_shows_a_message', (
@@ -211,9 +268,10 @@ void main() {
         );
       await _open(tester, repo);
 
-      await tester.tap(find.byTooltip(Strings.deleteAddressFor('Ada Obi')));
-      await settle(tester);
-      await tester.tap(find.text(Strings.delete));
+      await hold(
+        tester,
+        find.bySemanticsLabel(Strings.deleteAddressFor('Ada Obi')),
+      );
       await settle(tester);
 
       expect(find.text('Ada Obi'), findsOneWidget);
@@ -226,9 +284,10 @@ void main() {
         ..onRemove = (_) async => throw ApiError.offline();
       await _open(tester, repo);
 
-      await tester.tap(find.byTooltip(Strings.deleteAddressFor('Ada Obi')));
-      await settle(tester);
-      await tester.tap(find.text(Strings.delete));
+      await hold(
+        tester,
+        find.bySemanticsLabel(Strings.deleteAddressFor('Ada Obi')),
+      );
       await settle(tester);
 
       expect(find.text('Ada Obi'), findsOneWidget);
@@ -274,16 +333,13 @@ void main() {
       final repo = FakeAddressRepository([testAddress()]);
       await _open(tester, repo);
 
-      final delete = find.byTooltip(Strings.deleteAddressFor('Ada Obi'));
+      final delete = find.bySemanticsLabel(Strings.deleteAddressFor('Ada Obi'));
       expect(delete, findsOneWidget);
       expect(tester.getSize(delete).width, greaterThanOrEqualTo(48));
       expect(tester.getSize(delete).height, greaterThanOrEqualTo(48));
       // Announced with the person it belongs to.
       final node = tester.getSemantics(delete);
-      expect(
-        '${node.label} ${node.tooltip}',
-        contains(Strings.deleteAddressFor('Ada Obi')),
-      );
+      expect(node.label, contains(Strings.deleteAddressFor('Ada Obi')));
       final add = find.ancestor(
         of: find.text(Strings.addAddress),
         matching: find.byType(FilledButton),
@@ -715,9 +771,10 @@ void main() {
         await tester.enterText(_field(Strings.landmarkLabel), 'Secret place');
         await _fillValid(tester, line: '77 Private Close');
         await _tapSave(tester);
-        await tester.tap(find.byTooltip(Strings.deleteAddressFor('Ada Obi')));
-        await settle(tester);
-        await tester.tap(find.text(Strings.delete));
+        await hold(
+          tester,
+          find.bySemanticsLabel(Strings.deleteAddressFor('Ada Obi')),
+        );
         await settle(tester);
 
         // The held list goes with the page, and with the session.

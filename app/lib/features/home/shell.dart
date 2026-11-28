@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/strings.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/ui/pop_destination.dart';
 
 /// The signed-in frame: the page of the open tab and a bottom navigation with
 /// Market and Account. Each tab keeps its own state (scroll position, pages
@@ -54,15 +55,17 @@ class Shell extends StatelessWidget {
             // Tapping the open tab again returns it to its first page.
             initialLocation: index == navigationShell.currentIndex,
           ),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.storefront_outlined),
-              selectedIcon: Icon(Icons.storefront),
+          destinations: [
+            popDestination(
+              chosen: navigationShell.currentIndex == 0,
+              outlined: Icons.storefront_outlined,
+              filled: Icons.storefront,
               label: Strings.tabMarket,
             ),
-            NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              selectedIcon: Icon(Icons.person),
+            popDestination(
+              chosen: navigationShell.currentIndex == 1,
+              outlined: Icons.person_outline,
+              filled: Icons.person,
               label: Strings.tabAccount,
             ),
           ],

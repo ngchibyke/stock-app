@@ -29,6 +29,7 @@ import 'features/list/list_page.dart';
 import 'features/list/store_page.dart';
 import 'features/market/market_page.dart';
 import 'features/product/product_page.dart';
+import 'core/ui/springy.dart';
 import 'features/sell/sell_shell.dart';
 
 const String splashPath = '/splash';
@@ -465,10 +466,15 @@ class SessionGatePage extends ConsumerWidget {
               ),
               Padding(
                 padding: const EdgeInsets.only(bottom: Tokens.s4),
-                child: TextButton(
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  onPressed: () => ref.read(sessionProvider.notifier).signOut(),
-                  child: const Text(Strings.signOut),
+                child: Springy(
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: () =>
+                        ref.read(sessionProvider.notifier).signOut(),
+                    child: const Text(Strings.signOut),
+                  ),
                 ),
               ),
             ],

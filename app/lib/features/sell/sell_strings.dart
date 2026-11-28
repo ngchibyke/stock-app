@@ -4,7 +4,7 @@ import '../../core/strings.dart';
 /// The copy of the selling area. Widgets take their words from here.
 abstract final class SellStrings {
   // Entry.
-  static const String sellEntry = 'Sell on Abuja Market';
+  static const String sellEntry = 'Sell on Stallway';
   static const String myStores = 'My stores';
   static const String sellArea = 'Selling';
   static const String backToShopping = 'Back to shopping';

@@ -17,6 +17,7 @@ import 'sell_models.dart';
 import 'sell_repository.dart';
 import 'sell_strings.dart';
 import 'sell_widgets.dart';
+import '../../core/ui/springy.dart';
 
 final disputeProvider = FutureProvider.autoDispose.family<SellDispute, String>(
   (ref, id) => ref.watch(workRepositoryProvider).dispute(id),
@@ -282,9 +283,11 @@ class _DisputePageState extends ConsumerState<DisputePage> with BusyAction {
               ],
               if (d.returnRequested && widget.store.role.isManagerUp) ...[
                 const SizedBox(height: Tokens.s4),
-                OutlinedButton(
-                  onPressed: busy ? null : _return,
-                  child: const Text(SellStrings.returnReceived),
+                Springy(
+                  child: OutlinedButton(
+                    onPressed: busy ? null : _return,
+                    child: const Text(SellStrings.returnReceived),
+                  ),
                 ),
               ],
               if (error != null && d.seller != null) ...[

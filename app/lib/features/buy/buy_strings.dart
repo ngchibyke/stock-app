@@ -113,8 +113,8 @@ abstract final class BuyStrings {
   static const String reportStatusTitle = 'Your report';
   static const String awaitingSeller = 'Waiting for the seller to answer.';
   static const String awaitingReturn =
-      'The market asked for the item to be sent back before deciding.';
-  static const String awaitingDecision = 'The market is deciding.';
+      'Stallway asked for the item to be sent back before deciding.';
+  static const String awaitingDecision = 'Stallway is deciding.';
   static const String decided = 'Decided';
   static const String withdrawn = 'You withdrew this report.';
   static const String sellerAnswered = 'The seller answered.';

@@ -9,6 +9,7 @@ import '../../core/ui/states.dart';
 import 'privacy_models.dart';
 import 'privacy_repository.dart';
 import 'privacy_strings.dart';
+import '../../core/ui/springy.dart';
 
 /// Account, Privacy and data: take a copy of your data, or delete the account.
 class PrivacyPage extends ConsumerWidget {
@@ -34,16 +35,18 @@ class PrivacyPage extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: Tokens.s2),
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, Tokens.minTap),
-              ),
-              onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
-                  builder: (_) => const DeleteAccountPage(),
+            Springy(
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, Tokens.minTap),
                 ),
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const DeleteAccountPage(),
+                  ),
+                ),
+                child: const Text(PrivacyStrings.deleteTitle),
               ),
-              child: const Text(PrivacyStrings.deleteTitle),
             ),
           ],
         ),
@@ -151,12 +154,14 @@ class _DownloadSectionState extends ConsumerState<_DownloadSection> {
           children: [
             const Text(PrivacyStrings.downloadPending),
             const SizedBox(height: Tokens.s2),
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, Tokens.minTap),
+            Springy(
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, Tokens.minTap),
+                ),
+                onPressed: () => ref.invalidate(exportStatusProvider),
+                child: const Text(PrivacyStrings.refresh),
               ),
-              onPressed: () => ref.invalidate(exportStatusProvider),
-              child: const Text(PrivacyStrings.refresh),
             ),
           ],
         );
@@ -410,14 +415,16 @@ class _DeletionPendingPageState extends ConsumerState<DeletionPendingPage> {
                 onPressed: _keep,
               ),
               const SizedBox(height: Tokens.s2),
-              TextButton(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, Tokens.minTap),
+              Springy(
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, Tokens.minTap),
+                  ),
+                  onPressed: _busy
+                      ? null
+                      : () => ref.read(sessionProvider.notifier).signOut(),
+                  child: const Text(Strings.signOut),
                 ),
-                onPressed: _busy
-                    ? null
-                    : () => ref.read(sessionProvider.notifier).signOut(),
-                child: const Text(Strings.signOut),
               ),
             ],
           ),

@@ -15,6 +15,7 @@ import '../model/room.dart';
 import '../perf/render_tier.dart';
 import 'depth_room.dart';
 import 'shelf_card.dart';
+import '../../../core/ui/springy.dart';
 
 /// Inside a store: its room, with its products on the shelves.
 ///
@@ -108,12 +109,14 @@ class RoomPage extends ConsumerWidget {
                   ),
                   const Spacer(),
                   if (room.value?.hasMore ?? false)
-                    FilledButton.tonal(
-                      onPressed: onSeeAll,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(120, Tokens.minTap),
+                    Springy(
+                      child: FilledButton.tonal(
+                        onPressed: onSeeAll,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(120, Tokens.minTap),
+                        ),
+                        child: const Text(Strings.seeAll),
                       ),
-                      child: const Text(Strings.seeAll),
                     ),
                 ],
               ),
@@ -288,12 +291,14 @@ class _Notice extends StatelessWidget {
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: Tokens.s4),
-        FilledButton(
-          onPressed: onBack,
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(160, Tokens.minTap),
+        Springy(
+          child: FilledButton(
+            onPressed: onBack,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(160, Tokens.minTap),
+            ),
+            child: const Text(Strings.backToMarket),
           ),
-          child: const Text(Strings.backToMarket),
         ),
       ],
     );

@@ -263,7 +263,7 @@ fn reasons_are_the_agreed_copy() {
     assert_eq!(reason_copy(Category::Scam), contact);
     assert_eq!(
         reason_copy(Category::Abuse),
-        "This message breaks the market's rules and wasn't sent."
+        "This message breaks Stallway's rules and wasn't sent."
     );
     assert_eq!(
         reason_copy(Category::Unreviewable),

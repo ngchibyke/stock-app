@@ -11,7 +11,39 @@ BoxDecoration _decorationOf(WidgetTester tester, int index) {
   return box.decoration! as BoxDecoration;
 }
 
+Future<double> _digitScale(WidgetTester tester, {required bool still}) async {
+  await pumpApp(
+    tester,
+    CodeBoxes(key: UniqueKey(), onChanged: (_) {}),
+    disableAnimations: still,
+  );
+  await tester.enterText(find.byType(TextField), '7');
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 30));
+  final scale = tester
+      .widget<ScaleTransition>(
+        find
+            .ancestor(
+              of: find.text('7'),
+              matching: find.byType(ScaleTransition),
+            )
+            .first,
+      )
+      .scale
+      .value;
+  await tester.pumpAndSettle();
+  return scale;
+}
+
 void main() {
+  testWidgets('a_typed_digit_pops_into_its_box', (tester) async {
+    expect(await _digitScale(tester, still: false), lessThan(1));
+  });
+
+  testWidgets('reduced_motion_shows_the_digit_at_once', (tester) async {
+    expect(await _digitScale(tester, still: true), 1);
+  });
+
   testWidgets(
     'code_boxes_accept_only_digits_strip_pasted_spaces_and_ignore_overflow',
     (tester) async {
