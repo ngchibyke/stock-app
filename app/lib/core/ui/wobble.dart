@@ -2,7 +2,16 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-enum WobbleEffect { shake, pulse }
+enum WobbleEffect {
+  /// A swing about the centre, for icons.
+  shake,
+
+  /// A swell, for badges and chips.
+  pulse,
+
+  /// A side to side shiver, for wide things such as fields.
+  shiver,
+}
 
 /// Plays one short shake or pulse when [trigger] changes from one value to
 /// another. Nothing moves for the first value, while it is null, or with
@@ -65,6 +74,11 @@ class _WobbleState extends State<Wobble> with SingleTickerProviderStateMixin {
           final s = 1 + widget.strength * math.sin(math.pi * t);
           return Matrix4.diagonal3Values(s, s, 1);
         }(),
+        WobbleEffect.shiver => Matrix4.translationValues(
+          math.sin(t * math.pi * 6) * 8 * (1 - t),
+          0,
+          0,
+        ),
       };
       return Transform(
         key: const Key('wobble'),

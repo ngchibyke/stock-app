@@ -6,7 +6,66 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/pump_app.dart';
 
+/// Whether the field is off its resting place shortly after a change.
+Future<bool> _shakes(WidgetTester tester) async {
+  await tester.pump(const Duration(milliseconds: 60));
+  final t = tester.widget<Transform>(
+    find
+        .ancestor(
+          of: find.byType(TextField),
+          matching: find.byKey(const Key('wobble')),
+        )
+        .first,
+  );
+  final moved = !t.transform.isIdentity();
+  await tester.pumpAndSettle();
+  return moved;
+}
+
+Future<void> _field(WidgetTester tester, String? error) => pumpApp(
+  tester,
+  Center(
+    child: AppTextField(label: 'Name', errorText: error),
+  ),
+);
+
 void main() {
+  testWidgets('a_new_error_shakes_once', (tester) async {
+    await _field(tester, null);
+    await _field(tester, 'Enter your name');
+    expect(await _shakes(tester), isTrue);
+    await _field(tester, 'Use letters only');
+    expect(await _shakes(tester), isTrue);
+    await _field(tester, null);
+    expect(await _shakes(tester), isFalse);
+  });
+
+  testWidgets('the_same_error_does_not_shake_again', (tester) async {
+    await _field(tester, null);
+    await _field(tester, 'Enter your name');
+    await _shakes(tester);
+    await _field(tester, 'Enter your name');
+    expect(await _shakes(tester), isFalse);
+  });
+
+  testWidgets('a_field_that_starts_with_an_error_stays_still', (tester) async {
+    await _field(tester, 'Enter your name');
+    expect(await _shakes(tester), isFalse);
+  });
+
+  testWidgets('the_shake_keeps_focus_and_text', (tester) async {
+    await _field(tester, null);
+    await tester.enterText(find.byType(TextField), 'Ada');
+    final state = tester.state<EditableTextState>(find.byType(EditableText));
+    await _field(tester, 'Too short');
+    await tester.pump(const Duration(milliseconds: 60));
+    final after = tester.state<EditableTextState>(find.byType(EditableText));
+    expect(after, same(state));
+    expect(after.widget.focusNode.hasFocus, isTrue);
+    expect(find.text('Ada'), findsOneWidget);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('done_shows_a_tick_and_stays_tappable', (tester) async {
     var calls = 0;
     Future<void> show(bool done) => pumpApp(

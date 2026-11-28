@@ -5,6 +5,7 @@ import '../strings.dart';
 import '../theme/tokens.dart';
 import 'drawn_check.dart';
 import 'springy.dart';
+import 'wobble.dart';
 
 /// A grey placeholder block shown while content loads. It pulses gently, and
 /// stands still when the system asks for reduced motion.
@@ -312,7 +313,7 @@ class _Halo extends StatelessWidget {
 
 /// A text field with the app's look: a floating label, a `line` border that
 /// turns accent on focus and shows [errorText] as text on error.
-class AppTextField extends StatelessWidget {
+class AppTextField extends StatefulWidget {
   const AppTextField({
     super.key,
     required this.label,
@@ -349,8 +350,38 @@ class AppTextField extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
 
   @override
+  State<AppTextField> createState() => _AppTextFieldState();
+}
+
+class _AppTextFieldState extends State<AppTextField> {
+  /// Goes up with each new error, which shakes the field once.
+  int _errors = 0;
+
+  @override
+  void didUpdateWidget(AppTextField old) {
+    super.didUpdateWidget(old);
+    final error = widget.errorText;
+    if (error != null && error != old.errorText) _errors++;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return TextField(
+    final AppTextField(
+      :label,
+      :controller,
+      :errorText,
+      :obscure,
+      :keyboardType,
+      :action,
+      :maxLength,
+      :maxLines,
+      :helperText,
+      :capitalization,
+      :formatters,
+      :onChanged,
+      :onSubmitted,
+    ) = widget;
+    final field = TextField(
       controller: controller,
       obscureText: obscure,
       keyboardType: keyboardType,
@@ -376,6 +407,7 @@ class AppTextField extends StatelessWidget {
         helperMaxLines: 4,
       ),
     );
+    return Wobble(trigger: _errors, effect: WobbleEffect.shiver, child: field);
   }
 }
 
