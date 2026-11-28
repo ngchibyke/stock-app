@@ -59,7 +59,7 @@ fn parse_command(args: &[String]) -> anyhow::Result<Command> {
         }
         Some((cmd, rest)) if cmd == "create-owner" => Ok(Command::CreateOwner(rest.to_vec())),
         // The value is not echoed: it could be anything a user typed.
-        Some(_) => bail!("unknown command (expected: serve, create-owner)"),
+        Some(_) => bail!("unknown command (expected: serve, create-owner, art)"),
     }
 }
 
@@ -67,6 +67,10 @@ fn parse_command(args: &[String]) -> anyhow::Result<Command> {
 async fn main() -> anyhow::Result<()> {
     let _ = dotenvy::dotenv();
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // The art tool needs no database and none of the server's other settings.
+    if args.first().map(String::as_str) == Some("art") {
+        return server::art::run(&args[1..]).await;
+    }
     let command = parse_command(&args)?;
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -79,11 +83,18 @@ async fn main() -> anyhow::Result<()> {
     // Before connecting or migrating: a production server with no payment
     // provider would fail every checkout. Admin commands still run.
     if matches!(command, Command::Serve) {
-        require_payment_provider(&config.app_env, config.mono.is_some())?;
+        require_payment_provider(
+            &config.app_env,
+            config.mono.is_some() || config.paystack.is_some(),
+        )?;
         require_moderation(&config.app_env, config.claude.is_some())?;
         require_push(&config.app_env, config.fcm.is_some())?;
         require_uploads(&config.app_env, config.s3.is_some())?;
         require_sms(&config.app_env, sms.is_some())?;
+        require_identity(
+            &config.app_env,
+            config.identity_provider.is_some() && config.nin_index_key.is_some(),
+        )?;
     }
     // Before connecting: a broken layout is a deploy mistake, so name it and stop.
     let market = Arc::new(Layout::load(&config.market_layout_dir).with_context(|| {
@@ -102,7 +113,18 @@ async fn main() -> anyhow::Result<()> {
             providers.register(Arc::new(MonoProvider::new(mono_cfg)?));
             tracing::info!(live, "mono payment provider registered");
         }
-        None => tracing::warn!("MONO_SECRET_KEY not set: no payment provider is configured"),
+        None => tracing::warn!("MONO_SECRET_KEY not set: Mono is not configured"),
+    }
+
+    match config.paystack.clone() {
+        Some(ps_cfg) => {
+            let live = ps_cfg.live;
+            providers.register(Arc::new(server::payments::paystack::PaystackProvider::new(
+                ps_cfg,
+            )?));
+            tracing::info!(live, "paystack payment provider registered");
+        }
+        None => tracing::warn!("PAYSTACK_SECRET_KEY not set: Paystack is not configured"),
     }
 
     let courier: Option<Arc<dyn server::couriers::CourierProvider>> =
@@ -122,6 +144,10 @@ async fn main() -> anyhow::Result<()> {
     let chat_hub = Arc::new(ChatHub::new());
     let tone: Arc<dyn ToneChecker> = match config.claude.clone() {
         Some(cfg) => Arc::new(ClaudeTone::new(cfg)?),
+        None if std::env::var("TONE_PROVIDER").as_deref() == Ok("fake") => {
+            tracing::warn!("TONE_PROVIDER=fake: tone checks are scripted, not real");
+            Arc::new(server::moderation::fake::ScriptedTone)
+        }
         None => {
             tracing::warn!("ANTHROPIC_API_KEY not set: tone checks pass everything");
             Arc::new(NoTone)
@@ -142,6 +168,46 @@ async fn main() -> anyhow::Result<()> {
             tracing::warn!("S3_* not set: photo uploads are unavailable");
             Arc::new(NoStore)
         }
+    };
+
+    let identity: Option<Arc<dyn server::identity::IdentityProvider>> = match config
+        .identity_provider
+        .as_deref()
+    {
+        Some("fake") => {
+            tracing::warn!("IDENTITY_PROVIDER=fake: identity checks are scripted, not real");
+            Some(Arc::new(server::identity::fake::FakeIdentity::new()))
+        }
+        Some("smile_id") => {
+            let cfg = config
+                .smile_id
+                .clone()
+                .context("IDENTITY_PROVIDER=smile_id without SMILE_ID_* settings")?;
+            Some(Arc::new(server::identity::smile::SmileIdentity::new(cfg)?))
+        }
+        _ => {
+            tracing::warn!("IDENTITY_PROVIDER not set: the seller identity check is unavailable");
+            None
+        }
+    };
+
+    // A partner is optional: with none configured the gateway answers "not configured"
+    // without a network call, and nothing else in the server changes.
+    let partner = match config.partner.clone() {
+        Some(cfg) => {
+            let secret = cfg.webhook_secret.clone();
+            tracing::info!("partner service configured");
+            server::partners::PartnerGateway::new(
+                Arc::new(server::partners::client::HttpPartner::new(cfg)?),
+                db.clone(),
+                Some(secret),
+            )
+        }
+        None => server::partners::PartnerGateway::new(
+            Arc::new(server::partners::client::NoPartner),
+            db.clone(),
+            None,
+        ),
     };
 
     let state = AppState {
@@ -168,6 +234,9 @@ async fn main() -> anyhow::Result<()> {
         statements: None,
         app_config: Arc::new(config.app.clone()),
         market,
+        identity,
+        nin_key: config.nin_index_key.map(Arc::new),
+        partner: Arc::new(partner),
     };
 
     if matches!(command, Command::Serve) {
@@ -261,9 +330,11 @@ async fn shutdown_signal() {
 
 /// Production refuses to start without a payment provider: every checkout
 /// would fail and webhooks would 404.
-fn require_payment_provider(app_env: &str, mono_configured: bool) -> anyhow::Result<()> {
-    if app_env == "production" && !mono_configured {
-        bail!("APP_ENV is production but no payment provider is configured (set MONO_SECRET_KEY)");
+fn require_payment_provider(app_env: &str, configured: bool) -> anyhow::Result<()> {
+    if app_env == "production" && !configured {
+        bail!(
+            "APP_ENV is production but no payment provider is configured (set MONO_SECRET_KEY or PAYSTACK_SECRET_KEY)"
+        );
     }
     Ok(())
 }
@@ -297,6 +368,17 @@ fn sms_sender(config: &Config) -> anyhow::Result<Option<Arc<dyn OtpSender>>> {
 fn require_sms(app_env: &str, configured: bool) -> anyhow::Result<()> {
     if app_env == "production" && !configured {
         bail!("APP_ENV is production but no SMS sender is configured (set SMS_PROVIDER)");
+    }
+    Ok(())
+}
+
+/// Production refuses to start without an identity provider: no seller could be verified,
+/// so no store could take orders.
+fn require_identity(app_env: &str, configured: bool) -> anyhow::Result<()> {
+    if app_env == "production" && !configured {
+        bail!(
+            "APP_ENV is production but no identity provider is configured (set IDENTITY_PROVIDER and NIN_INDEX_KEY)"
+        );
     }
     Ok(())
 }
@@ -377,6 +459,7 @@ mod tests {
     fn production_requires_a_payment_provider() {
         let err = require_payment_provider("production", false).unwrap_err();
         assert!(err.to_string().contains("MONO_SECRET_KEY"), "{err}");
+        assert!(err.to_string().contains("PAYSTACK_SECRET_KEY"), "{err}");
         assert!(require_payment_provider("production", true).is_ok());
         for env in ["development", "test", "staging"] {
             assert!(require_payment_provider(env, false).is_ok(), "{env}");

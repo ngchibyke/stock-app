@@ -10,6 +10,8 @@ class ApiError implements Exception {
     required this.message,
     this.retryAfterSecs,
     this.verificationId,
+    this.mutedUntil,
+    this.reasons = const [],
   });
 
   factory ApiError.fromResponse(int status, Object? body) {
@@ -17,6 +19,8 @@ class ApiError implements Exception {
     var message = 'Something went wrong. Please try again.';
     int? retryAfterSecs;
     String? verificationId;
+    DateTime? mutedUntil;
+    var reasons = const <String>[];
 
     if (body is Map) {
       final error = body['error'];
@@ -27,9 +31,19 @@ class ApiError implements Exception {
         if (c is String && c.isNotEmpty) code = c;
         if (m is String && m.isNotEmpty) message = m;
         if (r is num) retryAfterSecs = r.toInt();
+        // `deletion_blocked`: what is still open, as codes.
+        final list = error['reasons'];
+        if (list is List) {
+          reasons = [
+            for (final x in list)
+              if (x is String) x,
+          ];
+        }
       }
       final v = body['verification_id'];
       if (v is String && v.isNotEmpty) verificationId = v;
+      final m = body['muted_until'];
+      if (m is String) mutedUntil = DateTime.tryParse(m);
     }
 
     return ApiError(
@@ -38,6 +52,8 @@ class ApiError implements Exception {
       message: message,
       retryAfterSecs: retryAfterSecs,
       verificationId: verificationId,
+      mutedUntil: mutedUntil,
+      reasons: reasons,
     );
   }
 
@@ -60,6 +76,12 @@ class ApiError implements Exception {
   final String message;
   final int? retryAfterSecs;
   final String? verificationId;
+
+  /// Set on a 403 `muted`: when the person may post again.
+  final DateTime? mutedUntil;
+
+  /// Set on a 409 `deletion_blocked`: codes for what must be finished first.
+  final List<String> reasons;
 
   bool get isOffline => code == 'offline';
   bool get isTimeout => code == 'timeout';

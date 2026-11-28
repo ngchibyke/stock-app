@@ -14,6 +14,19 @@ import '../../core/theme/tokens.dart';
 import '../../core/ui/springy.dart';
 import '../../core/ui/states.dart';
 import '../auth/auth_errors.dart';
+import '../buy/buy_strings.dart';
+import '../chat/chat_pages.dart';
+import '../chat/chat_strings.dart';
+import '../chat/chat_unread.dart';
+import '../buy/inbox.dart';
+import '../buy/orders_pages.dart';
+import '../privacy/privacy_pages.dart';
+import '../privacy/privacy_strings.dart';
+import '../sell/sell_providers.dart';
+import '../sell/sell_shell.dart';
+import '../sell/sell_strings.dart';
+import '../sell/sell_widgets.dart';
+import '../sell/team_branches.dart';
 
 /// Who is signed in, the app version, the links to the terms, privacy page
 /// and support, the address book and the way out.
@@ -73,7 +86,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     final Widget body;
     if (state is SessionSignedIn) {
       body = _data(context, state.me);
-    } else if (state is SessionSignedOut) {
+    } else if (state is SessionSignedOut || state is SessionDeleting) {
       // The router is about to move on; there is nothing to show.
       body = const SizedBox.shrink();
     } else if (session.isLoading) {
@@ -144,9 +157,54 @@ class _AccountPageState extends ConsumerState<AccountPage> {
         ],
         const SizedBox(height: Tokens.s5),
         _LinkRow(
+          label: hasSellerSide(me, ref.watch(myStoresProvider).value)
+              ? SellStrings.myStores
+              : SellStrings.sellEntry,
+          icon: Icons.chevron_right,
+          onTap: () => context.push(sellPath),
+        ),
+        if (ref.watch(myInvitesProvider).value?.isNotEmpty ?? false)
+          _LinkRow(
+            label: SellStrings.invitesTitle,
+            icon: Icons.chevron_right,
+            onTap: () => pushPage<void>(context, const InvitesPage()),
+          ),
+        _LinkRow(
+          label:
+              ref.watch(chatUnreadProvider).value != null &&
+                  ref.watch(chatUnreadProvider).value! > 0
+              ? '${ChatStrings.messages} (${ref.watch(chatUnreadProvider).value})'
+              : ChatStrings.messages,
+          icon: Icons.chevron_right,
+          onTap: () async {
+            await pushPage<void>(context, const MessagesPage());
+            ref.invalidate(chatUnreadProvider);
+          },
+        ),
+        _LinkRow(
+          label: BuyStrings.myOrders,
+          icon: Icons.chevron_right,
+          onTap: () => pushPage<void>(context, const OrdersPage()),
+        ),
+        _LinkRow(
+          label: (ref.watch(inboxProvider).value?.unread ?? 0) > 0
+              ? '${BuyStrings.inboxTitle} (${ref.watch(inboxProvider).value!.unread})'
+              : BuyStrings.inboxTitle,
+          icon: Icons.chevron_right,
+          onTap: () async {
+            await pushPage<void>(context, const InboxPage());
+            ref.invalidate(inboxProvider);
+          },
+        ),
+        _LinkRow(
           label: Strings.addresses,
           icon: Icons.chevron_right,
           onTap: () => context.push(addressesPath),
+        ),
+        _LinkRow(
+          label: PrivacyStrings.rowLabel,
+          icon: Icons.chevron_right,
+          onTap: () => pushPage<void>(context, const PrivacyPage()),
         ),
         if (termsUrl != null)
           _LinkRow(

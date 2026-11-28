@@ -25,6 +25,23 @@ String? _httpsUrl(Object? value) {
   return text;
 }
 
+// The payment return page is fixed server configuration: https, or plain http to a
+// loopback host in development.
+String? _returnUrl(Object? value) {
+  final text = _text(value);
+  if (text == null) return null;
+  final uri = Uri.tryParse(text);
+  if (uri == null || uri.host.isEmpty) return null;
+  final loopback = const {
+    'localhost',
+    '127.0.0.1',
+    '10.0.2.2',
+  }.contains(uri.host);
+  return uri.scheme == 'https' || (uri.scheme == 'http' && loopback)
+      ? text
+      : null;
+}
+
 // A version goes into asset URLs as one path segment, so only plain
 // characters are accepted.
 String? _versionSegment(Object? value) {
@@ -46,28 +63,35 @@ class AppConfig {
     this.termsUrl,
     this.privacyUrl,
     this.supportEmail,
+    this.storeUrlAndroid,
+    this.storeUrlIos,
     this.maintenanceActive = false,
     this.maintenanceMessage,
     this.assetsVersion,
     this.assetsBaseUrl,
+    this.paymentReturnUrl,
   });
 
   factory AppConfig.fromJson(Map<String, dynamic> json) {
     final min = json['min_version'];
     final maintenance = json['maintenance'];
     final assets = json['assets'];
+    final store = json['store_url'];
     return AppConfig(
       minVersionAndroid: min is Map ? _text(min['android']) : null,
       minVersionIos: min is Map ? _text(min['ios']) : null,
       termsUrl: _httpsUrl(json['terms_url']),
       privacyUrl: _httpsUrl(json['privacy_url']),
       supportEmail: _text(json['support_email']),
+      storeUrlAndroid: store is Map ? _httpsUrl(store['android']) : null,
+      storeUrlIos: store is Map ? _httpsUrl(store['ios']) : null,
       maintenanceActive: maintenance is Map && maintenance['active'] == true,
       maintenanceMessage: maintenance is Map
           ? _text(maintenance['message'])
           : null,
       assetsVersion: assets is Map ? _versionSegment(assets['version']) : null,
       assetsBaseUrl: assets is Map ? _httpsUrl(assets['base_url']) : null,
+      paymentReturnUrl: _returnUrl(json['payment_return_url']),
     );
   }
 
@@ -79,6 +103,10 @@ class AppConfig {
   final String? termsUrl;
   final String? privacyUrl;
   final String? supportEmail;
+
+  /// Where each platform's store page is, for the update notice (https only).
+  final String? storeUrlAndroid;
+  final String? storeUrlIos;
   final bool maintenanceActive;
   final String? maintenanceMessage;
 
@@ -86,6 +114,10 @@ class AppConfig {
   /// the art bundled with the app.
   final String? assetsVersion;
   final String? assetsBaseUrl;
+
+  /// Where the payment provider sends the buyer back to: the payment view closes
+  /// when it reaches this page.
+  final String? paymentReturnUrl;
 
   /// This config as a fallback: maintenance is a live, transient server state,
   /// so it is never carried through a failed fetch. A stored minimum version
@@ -96,8 +128,11 @@ class AppConfig {
     termsUrl: termsUrl,
     privacyUrl: privacyUrl,
     supportEmail: supportEmail,
+    storeUrlAndroid: storeUrlAndroid,
+    storeUrlIos: storeUrlIos,
     assetsVersion: assetsVersion,
     assetsBaseUrl: assetsBaseUrl,
+    paymentReturnUrl: paymentReturnUrl,
   );
 
   /// The same shape the server sends, so a stored copy reads back through
@@ -106,9 +141,11 @@ class AppConfig {
     'min_version': {'android': minVersionAndroid, 'ios': minVersionIos},
     'terms_url': termsUrl,
     'privacy_url': privacyUrl,
+    'store_url': {'android': storeUrlAndroid, 'ios': storeUrlIos},
     'support_email': supportEmail,
     'maintenance': {'active': maintenanceActive, 'message': maintenanceMessage},
     'assets': {'version': assetsVersion, 'base_url': assetsBaseUrl},
+    'payment_return_url': paymentReturnUrl,
   };
 }
 

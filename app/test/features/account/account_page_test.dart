@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:market/features/chat/chat_strings.dart';
 import 'package:market/core/api/api_error.dart';
 import 'package:market/core/config/app_config.dart';
 import 'package:market/core/config/app_gate.dart';
@@ -12,6 +13,19 @@ import 'package:market/core/strings.dart';
 import 'package:market/core/theme/theme.dart';
 import 'package:market/core/ui/states.dart';
 import 'package:market/features/account/account_page.dart';
+import 'package:market/features/buy/buy_repository.dart';
+import 'package:market/features/sell/sell_repository.dart';
+
+import 'package:market/features/buy/buy_models.dart';
+import 'package:market/features/buy/buy_strings.dart';
+
+import '../../support/fake_buy.dart';
+import '../../support/fake_chat.dart';
+
+import 'package:market/features/chat/chat_repository.dart';
+
+import '../../support/fake_sell.dart';
+
 import 'package:market/features/auth/auth_repository.dart';
 import 'package:market/features/auth/pending_credential.dart';
 import 'package:market/features/auth/pending_reset.dart';
@@ -90,6 +104,9 @@ Future<void> _pumpPage(
         sessionProvider.overrideWith(() => _ScriptedSession(script)),
         appConfigProvider.overrideWith(() => FakeConfigNotifier()),
         packageVersionProvider.overrideWith((ref) async => '1.0.0'),
+        sellRepositoryProvider.overrideWithValue(FakeSellRepository()),
+        inboxRepositoryProvider.overrideWithValue(FakeInboxRepository()),
+        chatRepositoryProvider.overrideWithValue(FakeChatRepository()),
       ],
       child: MaterialApp(
         theme: lightTheme(),
@@ -129,6 +146,29 @@ void main() {
     expect(find.text(Strings.appVersion('1.0.0')), findsOneWidget);
     expect(find.text(Strings.addresses), findsOneWidget);
     expect(find.text(Strings.signOut), findsOneWidget);
+  });
+
+  testWidgets('orders_and_notices_rows_show_and_the_notice_row_counts_unread', (
+    tester,
+  ) async {
+    final h = AppHarness(store: MemorySessionStore('tok'));
+    h.adapter.reply(200, testMe);
+    h.inbox.box = const Inbox(items: [], unread: 3);
+    await h.pump(tester);
+    await tester.tap(find.text(Strings.tabAccount));
+    await settle(tester);
+    expect(find.text(BuyStrings.myOrders), findsOneWidget);
+    expect(find.text('${BuyStrings.inboxTitle} (3)'), findsOneWidget);
+  });
+
+  testWidgets('the_messages_row_shows_and_counts_unread', (tester) async {
+    final h = AppHarness(store: MemorySessionStore('tok'));
+    h.adapter.reply(200, testMe);
+    h.chat.conversationRows = [fakeConversation(unread: 2)];
+    await h.pump(tester);
+    await tester.tap(find.text(Strings.tabAccount));
+    await settle(tester);
+    expect(find.text('${ChatStrings.messages} (2)'), findsOneWidget);
   });
 
   group('links', () {

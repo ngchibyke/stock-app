@@ -5,7 +5,10 @@ use crate::auth::sms_termii::{self, TermiiConfig};
 use crate::couriers::shipbubble::{self, ShipbubbleConfig};
 use crate::moderation::claude::{self, ClaudeConfig};
 use crate::notify::fcm::FcmConfig;
-use crate::payments::mono::{self, AmountUnit, MonoConfig, Secret};
+use crate::payments::{
+    mono::{self, AmountUnit, MonoConfig, Secret},
+    paystack::{self, PaystackConfig},
+};
 use crate::uploads::s3::{self, S3Config};
 
 #[derive(Clone)]
@@ -22,6 +25,9 @@ pub struct Config {
     /// Mono settings; `None` when `MONO_SECRET_KEY` is unset (Mono is then not
     /// registered and nothing else about Mono is required).
     pub mono: Option<MonoConfig>,
+    /// Paystack settings; `None` when `PAYSTACK_SECRET_KEY` is unset. Either Mono or Paystack
+    /// (or both) satisfies production's need for a payment provider.
+    pub paystack: Option<PaystackConfig>,
     /// Shipbubble settings; `None` when `SHIPBUBBLE_API_KEY` is unset (courier
     /// delivery is then unavailable; the server still starts).
     pub shipbubble: Option<ShipbubbleConfig>,
@@ -34,6 +40,8 @@ pub struct Config {
     /// Photo storage settings; `None` when none of the `S3_*` variables are set
     /// (production then refuses to serve; elsewhere uploads answer 503).
     pub s3: Option<S3Config>,
+    /// The partner service; `None` when none of the `PARTNER_*` variables are set (it is optional).
+    pub partner: Option<crate::partners::PartnerConfig>,
     /// Which SMS provider sends sign-up and reset codes (`SMS_PROVIDER`); `None` when unset
     /// (production then refuses to serve; elsewhere codes go to the log).
     pub sms_provider: Option<String>,
@@ -41,6 +49,14 @@ pub struct Config {
     pub termii: Option<TermiiConfig>,
     /// What the app is told at start-up: minimum versions, links, a maintenance notice.
     pub app: crate::app_config::AppClientConfig,
+    /// Which identity provider checks sellers (`IDENTITY_PROVIDER`); `None` when unset
+    /// (production then refuses to serve; elsewhere the check answers 503).
+    pub identity_provider: Option<String>,
+    /// Smile ID settings (`SMILE_ID_*`); present when `IDENTITY_PROVIDER=smile_id`.
+    pub smile_id: Option<crate::identity::smile::SmileConfig>,
+    /// Key of the NIN fingerprint (`NIN_INDEX_KEY`). Never rotate it: every verified
+    /// seller would have to verify again.
+    pub nin_index_key: Option<[u8; 32]>,
     /// Folder holding the market `layout.json` and `rooms/` (`MARKET_LAYOUT_DIR`).
     pub market_layout_dir: std::path::PathBuf,
 }
@@ -51,6 +67,7 @@ impl std::fmt::Debug for Config {
             .field("bind_addr", &self.bind_addr)
             .field("app_env", &self.app_env)
             .field("mono", &self.mono)
+            .field("paystack", &self.paystack)
             .field("shipbubble", &self.shipbubble)
             .field("claude", &self.claude)
             .field("fcm", &self.fcm)
@@ -107,6 +124,64 @@ fn redirect_url(raw: Option<String>, dev: bool) -> Result<String> {
 ///
 /// Outside live mode the Disburse settings may be left out; payouts are then
 /// `NotSupported` (manual). Errors name the variable, never its value.
+/// Paystack: `PAYSTACK_SECRET_KEY` switches it on (`sk_live_` in production, `sk_test_`
+/// elsewhere, a mismatch refused). The webhook signature uses the same key. Errors name the
+/// variable, never its value.
+fn paystack_config(
+    var: &impl Fn(&str) -> Option<String>,
+    live: bool,
+) -> Result<Option<PaystackConfig>> {
+    let get = |name: &str| {
+        var(name)
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+    };
+    let Some(secret_key) = get("PAYSTACK_SECRET_KEY") else {
+        return Ok(None);
+    };
+    // Fail closed: production accepts only a key that says it is live, and a live key is
+    // refused anywhere else.
+    if live && !secret_key.starts_with("sk_live_") {
+        bail!("PAYSTACK_SECRET_KEY must be a live key (sk_live_) when APP_ENV is production");
+    }
+    if !live && secret_key.starts_with("sk_live_") {
+        bail!("PAYSTACK_SECRET_KEY is a live key but APP_ENV is not production");
+    }
+    if !secret_key.starts_with("sk_") || secret_key.contains(char::is_whitespace) {
+        bail!("PAYSTACK_SECRET_KEY is not a Paystack secret key (it starts with sk_)");
+    }
+    let base_url = get("PAYSTACK_BASE_URL").unwrap_or_else(|| paystack::DEFAULT_BASE_URL.into());
+    if !base_url.starts_with("https://") || base_url.contains(char::is_whitespace) {
+        bail!("PAYSTACK_BASE_URL must be an https URL");
+    }
+    // Buyers have no email (they sign up with a phone), but Paystack needs one: a synthetic
+    // address on a domain we own. Required in production, so receipts do not go to a stranger.
+    let payer_email_domain = match get("PAYSTACK_PAYER_EMAIL_DOMAIN") {
+        Some(d) => d.to_ascii_lowercase(),
+        None if live => bail!("PAYSTACK_PAYER_EMAIL_DOMAIN is required in production"),
+        None => "payer.invalid".to_string(),
+    };
+    let domain_ok = payer_email_domain.contains('.')
+        && payer_email_domain.len() <= 100
+        && !payer_email_domain.starts_with(['.', '-'])
+        && !payer_email_domain.ends_with(['.', '-'])
+        && payer_email_domain
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'-');
+    if !domain_ok {
+        bail!("PAYSTACK_PAYER_EMAIL_DOMAIN must be a domain name such as pay.example.ng");
+    }
+    Ok(Some(PaystackConfig {
+        secret_key: Secret::new(&secret_key),
+        base_url,
+        live,
+        payer_email_domain,
+        connect_timeout: paystack::CONNECT_TIMEOUT,
+        timeout: paystack::REQUEST_TIMEOUT,
+        insecure_http_for_tests: false,
+    }))
+}
+
 fn mono_config(var: &impl Fn(&str) -> Option<String>, live: bool) -> Result<Option<MonoConfig>> {
     let get = |name: &str| {
         var(name)
@@ -339,6 +414,16 @@ fn is_local_http(url: &str) -> bool {
     matches!(host.as_str(), "localhost" | "127.0.0.1" | "[::1]")
 }
 
+/// The object store's settings from the environment alone, for the `art` commands, which
+/// need no database and none of the rest of the server's configuration.
+pub fn s3_from_env() -> Result<Option<S3Config>> {
+    let app_env = std::env::var("APP_ENV").unwrap_or_default();
+    s3_config(
+        &|name| std::env::var(name).ok(),
+        DEV_ECHO_ENVS.contains(&app_env.as_str()),
+    )
+}
+
 /// Object storage for photos. All seven variables are set together or none is.
 /// `dev` (APP_ENV development or test) additionally allows a MinIO on this machine over
 /// plain http; every other address, and every other environment, needs https.
@@ -399,6 +484,107 @@ fn s3_config(var: &impl Fn(&str) -> Option<String>, dev: bool) -> Result<Option<
     }))
 }
 
+/// Identity providers this build knows. Only the fake exists until the owner picks one.
+const KNOWN_IDENTITY_PROVIDERS: &[&str] = &["fake", "smile_id"];
+
+/// `IDENTITY_PROVIDER` and `NIN_INDEX_KEY` (production needing both is `main`'s check, like
+/// the other providers). A provider needs the key; the key must differ
+/// from the other two; the fake is refused in production; an unknown name is an error.
+fn identity_config(
+    var: &impl Fn(&str) -> Option<String>,
+    production: bool,
+    other_keys: &[[u8; 32]],
+) -> Result<(Option<String>, Option<[u8; 32]>)> {
+    let get = |name: &str| {
+        var(name)
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+    };
+    let key = get("NIN_INDEX_KEY")
+        .map(|raw| key_from_b64("NIN_INDEX_KEY", &raw))
+        .transpose()?;
+    if key.as_ref().is_some_and(|k| other_keys.contains(k)) {
+        bail!("NIN_INDEX_KEY must differ from FIELD_KEY and INDEX_KEY");
+    }
+    let provider = get("IDENTITY_PROVIDER").map(|v| v.to_lowercase());
+    if let Some(name) = &provider {
+        if !KNOWN_IDENTITY_PROVIDERS.contains(&name.as_str()) {
+            bail!(
+                "IDENTITY_PROVIDER is not a known provider (known: {})",
+                KNOWN_IDENTITY_PROVIDERS.join(", ")
+            );
+        }
+        if name == "fake" && production {
+            bail!("IDENTITY_PROVIDER=fake is not allowed when APP_ENV is production");
+        }
+        if key.is_none() {
+            bail!("NIN_INDEX_KEY is required when IDENTITY_PROVIDER is set");
+        }
+    }
+    Ok((provider, key))
+}
+
+/// `SMILE_ID_*`, read only when `IDENTITY_PROVIDER=smile_id`. Production uses the live API
+/// and refuses a sandbox URL; elsewhere the sandbox is the default. Errors name the variable,
+/// never its value.
+fn smile_config(
+    var: &impl Fn(&str) -> Option<String>,
+    provider: Option<&str>,
+    production: bool,
+) -> Result<Option<crate::identity::smile::SmileConfig>> {
+    use crate::identity::smile;
+    if provider != Some("smile_id") {
+        return Ok(None);
+    }
+    let get = |name: &str| {
+        var(name)
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+    };
+    let need = |name: &str| get(name).with_context(|| format!("{name} is required for smile_id"));
+    let partner_id = need("SMILE_ID_PARTNER_ID")?;
+    // Smile ID's header takes the numeric id with no leading zeros.
+    if !partner_id.bytes().all(|b| b.is_ascii_digit()) || partner_id.starts_with('0') {
+        bail!("SMILE_ID_PARTNER_ID must be the numeric partner id, without leading zeros");
+    }
+    let api_key = need("SMILE_ID_API_KEY")?;
+    if api_key.contains(char::is_whitespace) {
+        bail!("SMILE_ID_API_KEY must not contain whitespace");
+    }
+    let https = |name: &str, v: &str| -> Result<()> {
+        if !v.starts_with("https://") || v.contains(char::is_whitespace) {
+            bail!("{name} must be an https URL");
+        }
+        Ok(())
+    };
+    let default_url = if production {
+        smile::LIVE_URL
+    } else {
+        smile::SANDBOX_URL
+    };
+    let base_url = get("SMILE_ID_BASE_URL").unwrap_or_else(|| default_url.to_string());
+    https("SMILE_ID_BASE_URL", &base_url)?;
+    let sandbox = base_url != smile::LIVE_URL;
+    if production && sandbox {
+        bail!("SMILE_ID_BASE_URL must be the live API when APP_ENV is production");
+    }
+    let callback_url = need("SMILE_ID_CALLBACK_URL")?;
+    https("SMILE_ID_CALLBACK_URL", &callback_url)?;
+    let privacy_policy_url = need("SMILE_ID_PRIVACY_URL")?;
+    https("SMILE_ID_PRIVACY_URL", &privacy_policy_url)?;
+    Ok(Some(smile::SmileConfig {
+        partner_id,
+        api_key: Secret::new(&api_key),
+        base_url,
+        callback_url,
+        privacy_policy_url,
+        sandbox,
+        connect_timeout: smile::CONNECT_TIMEOUT,
+        timeout: smile::REQUEST_TIMEOUT,
+        insecure_http_for_tests: false,
+    }))
+}
+
 impl Config {
     pub fn from_env() -> Result<Self> {
         Self::from_lookup(|name| std::env::var(name).ok())
@@ -430,18 +616,27 @@ impl Config {
             DEV_ECHO_ENVS.contains(&app_env.as_str()),
         )?;
         let mono = mono_config(&var, app_env == "production")?;
+        let paystack = paystack_config(&var, app_env == "production")?;
         let shipbubble = shipbubble_config(&var, app_env == "production")?;
         let claude = claude_config(&var)?;
         let fcm = fcm_config(&var)?;
         let s3 = s3_config(&var, DEV_ECHO_ENVS.contains(&app_env.as_str()))?;
         let (sms_provider, termii) = sms_config(&var)?;
+        let (identity_provider, nin_index_key) =
+            identity_config(&var, app_env == "production", &[field_key, index_key])?;
+        let smile_id = smile_config(&var, identity_provider.as_deref(), app_env == "production")?;
         Ok(Self {
+            identity_provider,
+            smile_id,
+            nin_index_key,
             public_redirect_url,
             mono,
+            paystack,
             shipbubble,
             claude,
             fcm,
             s3,
+            partner: crate::partners::config::from_lookup(&var)?,
             database_url: var("DATABASE_URL").context("DATABASE_URL is required")?,
             bind_addr: var("BIND_ADDR").unwrap_or_else(|| "127.0.0.1:8080".into()),
             app_env,
@@ -482,6 +677,92 @@ mod tests {
         .into();
         env.extend(pairs.iter().copied());
         Config::from_lookup(|k| env.get(k).map(|v| v.to_string()))
+    }
+
+    const SMILE_OK: &[(&str, &str)] = &[
+        ("IDENTITY_PROVIDER", "smile_id"),
+        (
+            "NIN_INDEX_KEY",
+            "CwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCws=",
+        ),
+        ("SMILE_ID_PARTNER_ID", "1234"),
+        ("SMILE_ID_API_KEY", "key-abc"),
+        (
+            "SMILE_ID_CALLBACK_URL",
+            "https://api.example.ng/webhooks/identity/smile_id",
+        ),
+        ("SMILE_ID_PRIVACY_URL", "https://example.ng/privacy"),
+    ];
+
+    #[test]
+    fn smile_id_config_rules() {
+        // Outside production the sandbox is the default, and the key never shows.
+        let cfg = load(SMILE_OK).unwrap();
+        let s = cfg.smile_id.unwrap();
+        assert!(s.sandbox && s.base_url == "https://testapi.smileidentity.com");
+        assert!(!format!("{s:?}").contains("key-abc"));
+        // Not selected: ignored.
+        assert!(load(&[]).unwrap().smile_id.is_none());
+        // Each required setting, and bad values, are refused by name.
+        for name in [
+            "SMILE_ID_PARTNER_ID",
+            "SMILE_ID_API_KEY",
+            "SMILE_ID_CALLBACK_URL",
+            "SMILE_ID_PRIVACY_URL",
+        ] {
+            let rest: Vec<_> = SMILE_OK
+                .iter()
+                .filter(|(k, _)| *k != name)
+                .copied()
+                .collect();
+            let err = load(&rest).unwrap_err();
+            assert!(err.to_string().contains(name), "{err}");
+        }
+        for (name, bad) in [
+            ("SMILE_ID_PARTNER_ID", "0123"),
+            ("SMILE_ID_PARTNER_ID", "12a"),
+            ("SMILE_ID_CALLBACK_URL", "http://api.example.ng/hook"),
+            ("SMILE_ID_BASE_URL", "http://x"),
+        ] {
+            let mut env = SMILE_OK.to_vec();
+            env.push((name, bad));
+            env.retain(|(k, v)| *k != name || *v == bad);
+            assert!(load(&env).is_err(), "{name}={bad}");
+        }
+    }
+
+    #[test]
+    fn identity_config_rules() {
+        const KEY_C: &str = "CwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCws=";
+        // Nothing set: fine (the check is then unavailable).
+        let cfg = load(&[]).unwrap();
+        assert!(cfg.identity_provider.is_none() && cfg.nin_index_key.is_none());
+        // The fake with its own key, outside production.
+        let cfg = load(&[("IDENTITY_PROVIDER", " Fake "), ("NIN_INDEX_KEY", KEY_C)]).unwrap();
+        assert_eq!(cfg.identity_provider.as_deref(), Some("fake"));
+        assert_eq!(cfg.nin_index_key, Some([11u8; 32]));
+        // A provider without the key, and the key equal to either other key.
+        let err = load(&[("IDENTITY_PROVIDER", "fake")]).unwrap_err();
+        assert!(err.to_string().contains("NIN_INDEX_KEY"), "{err}");
+        for same in [KEY_A, KEY_B] {
+            let err = load(&[("NIN_INDEX_KEY", same)]).unwrap_err();
+            assert!(err.to_string().contains("must differ"), "{err}");
+        }
+        // The fake never runs in production; unknown names and bad keys are errors.
+        let env = |k: &str| match k {
+            "IDENTITY_PROVIDER" => Some("fake".to_string()),
+            "NIN_INDEX_KEY" => Some(KEY_C.to_string()),
+            _ => None,
+        };
+        let err = identity_config(&env, true, &[]).unwrap_err();
+        assert!(err.to_string().contains("IDENTITY_PROVIDER"), "{err}");
+        let err = load(&[("IDENTITY_PROVIDER", "smileid"), ("NIN_INDEX_KEY", KEY_C)]).unwrap_err();
+        assert!(err.to_string().contains("not a known provider"), "{err}");
+        let err = load(&[("NIN_INDEX_KEY", "short")]).unwrap_err();
+        assert!(err.to_string().contains("NIN_INDEX_KEY"), "{err}");
+        // The key never shows in Debug.
+        let dbg = format!("{:?}", load(&[("NIN_INDEX_KEY", KEY_C)]).unwrap());
+        assert!(!dbg.to_lowercase().contains("nin_index"), "{dbg}");
     }
 
     #[test]
@@ -792,6 +1073,88 @@ mod tests {
         drop: &str,
     ) -> Vec<(&'static str, &'static str)> {
         pairs.iter().copied().filter(|(k, _)| *k != drop).collect()
+    }
+
+    const PAYSTACK_LIVE: &[(&str, &str)] = &[
+        ("APP_ENV", "production"),
+        ("PAYSTACK_SECRET_KEY", "sk_live_abcdef123456"),
+        ("PAYSTACK_PAYER_EMAIL_DOMAIN", "pay.example.ng"),
+    ];
+
+    #[test]
+    fn paystack_is_optional_and_other_settings_alone_do_nothing() {
+        assert!(load(&[]).unwrap().paystack.is_none());
+        let cfg = load(&[
+            ("APP_ENV", "production"),
+            ("PAYSTACK_PAYER_EMAIL_DOMAIN", "bogus"),
+            ("PAYSTACK_BASE_URL", "http://nope"),
+        ])
+        .unwrap();
+        assert!(cfg.paystack.is_none());
+    }
+
+    #[test]
+    fn paystack_live_loads_and_its_key_never_shows() {
+        let p = load(PAYSTACK_LIVE).unwrap().paystack.unwrap();
+        assert!(p.live);
+        assert_eq!(p.base_url, "https://api.paystack.co");
+        assert_eq!(p.payer_email_domain, "pay.example.ng");
+        assert!(!p.insecure_http_for_tests);
+        let shown = format!("{p:?}");
+        assert!(!shown.contains("sk_live_abcdef123456"), "{shown}");
+        let all = format!("{:?}", load(PAYSTACK_LIVE).unwrap());
+        assert!(!all.contains("sk_live_abcdef123456"), "{all}");
+    }
+
+    #[test]
+    fn paystack_key_prefix_must_match_the_environment() {
+        // A test key in production, and a live key anywhere else, are both refused.
+        let mut v = PAYSTACK_LIVE.to_vec();
+        v[1].1 = "sk_test_abcdef123456";
+        let err = load(&v).unwrap_err().to_string();
+        assert!(
+            err.contains("PAYSTACK_SECRET_KEY") && err.contains("live"),
+            "{err}"
+        );
+        assert!(
+            !err.contains("sk_test_abcdef"),
+            "the value must not be echoed: {err}"
+        );
+        let err = load(&[("PAYSTACK_SECRET_KEY", "sk_live_abcdef123456")])
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("PAYSTACK_SECRET_KEY"), "{err}");
+        // A public key, or junk, is not a secret key.
+        for bad in ["pk_test_abcdef", "not a key", "abc"] {
+            assert!(load(&[("PAYSTACK_SECRET_KEY", bad)]).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn paystack_sandbox_needs_only_a_key_and_the_other_rules_hold() {
+        let p = load(&[("PAYSTACK_SECRET_KEY", "sk_test_abcdef123456")])
+            .unwrap()
+            .paystack
+            .unwrap();
+        assert!(!p.live);
+        assert_eq!(p.payer_email_domain, "payer.invalid");
+        // Production needs the payer email domain.
+        let err = load(&without(PAYSTACK_LIVE, "PAYSTACK_PAYER_EMAIL_DOMAIN"))
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("PAYSTACK_PAYER_EMAIL_DOMAIN"), "{err}");
+        for bad in ["nodots", "has space.ng", "-x.ng", "a@b.ng", "UPPER..ng."] {
+            let mut v = PAYSTACK_LIVE.to_vec();
+            v[2].1 = bad;
+            assert!(load(&v).is_err(), "{bad}");
+        }
+        let err = load(&[
+            ("PAYSTACK_SECRET_KEY", "sk_test_abcdef123456"),
+            ("PAYSTACK_BASE_URL", "http://api.paystack.co"),
+        ])
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains("PAYSTACK_BASE_URL"), "{err}");
     }
 
     #[test]

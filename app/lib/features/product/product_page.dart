@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../chat/chat_pages.dart';
+import '../chat/chat_strings.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/api_error.dart';
@@ -9,6 +13,7 @@ import '../../core/format/money.dart';
 import '../../core/strings.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/ui/pop_chip.dart';
+import '../../core/ui/springy.dart';
 import '../../core/ui/states.dart';
 import '../cart/cart_button.dart';
 import '../cart/cart_repository.dart';
@@ -398,16 +403,27 @@ class _LoadedState extends ConsumerState<_Loaded> {
             top: false,
             child: Padding(
               padding: const EdgeInsets.all(Tokens.s4),
-              child: KeyedSubtree(
-                key: _addKey,
-                child: LoadingButton(
-                  label: Strings.addToCart,
-                  loading: _adding,
-                  done: _added,
-                  onPressed: variant == null || soldOut
-                      ? null
-                      : () => _add(variant),
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Springy(
+                    child: TextButton(
+                      onPressed: () => openProductChat(context, ref, _p.id),
+                      child: const Text(ChatStrings.askSeller),
+                    ),
+                  ),
+                  KeyedSubtree(
+                    key: _addKey,
+                    child: LoadingButton(
+                      label: Strings.addToCart,
+                      loading: _adding,
+                      done: _added,
+                      onPressed: variant == null || soldOut
+                          ? null
+                          : () => _add(variant),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

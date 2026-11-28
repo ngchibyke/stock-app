@@ -13,6 +13,8 @@ import '../../core/ui/hold_button.dart';
 import '../../core/ui/spring_dialog.dart';
 import '../../core/ui/rolling_number.dart';
 import '../../core/ui/states.dart';
+import '../buy/buy_strings.dart';
+import '../buy/checkout_page.dart';
 import 'cart.dart';
 import 'cart_repository.dart';
 import '../../core/ui/springy.dart';
@@ -256,11 +258,15 @@ class _Filled extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: Tokens.s2),
-                  Text(
-                    Strings.checkoutSoon,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: tokens.mute,
-                    ),
+                  LoadingButton(
+                    label: BuyStrings.checkout,
+                    onPressed: cart.count == 0
+                        ? null
+                        : () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => const CheckoutPage(),
+                            ),
+                          ),
                   ),
                 ],
               ),

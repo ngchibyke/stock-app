@@ -2,11 +2,7 @@
 
 The Flutter app for Android and iOS. It talks to the server in `../server`.
 
-Today it does: sign-up with a phone code, sign-in, password recovery, an
-account page and an address book, and the **market**: a map of the market you
-pan and pinch, a camera flight into a store's room with its products on the
-shelves, a plain list view with search, product pages and the cart. Checkout,
-orders and selling are not built yet.
+Today it does: sign-up and sign-in, the **market** (a map you pan and pinch, a camera flight into a store's room, a plain list with search), product pages, the cart and checkout, orders and tracking, chat with sellers and their teams, the whole selling area (stores, branches, team, products with a guided camera, orders), and Privacy and data (download your data, delete your account).
 
 ## Status: not yet run on a device
 
@@ -26,7 +22,80 @@ What a first run on a device should check:
 - the code boxes with the system one-time-code suggestion;
 - text at 200 percent;
 - the shell and the account page;
-- the market device checklist below.
+- the market device checklist below;
+- the selling checklist below;
+- the buying checklist below.
+
+## Selling
+
+The selling area (`lib/features/sell/`, design `docs/superpowers/specs/2026-11-26-07e2-selling-app-design.md`)
+starts from Account: **Sell on Abuja Market** for someone with no seller side, **My stores** for a
+seller or team member. Nothing in it has been run on a device. What a device run should check:
+
+- the guided camera on a real phone: permission prompt wording, the square frame against the real
+  picture, tap to focus, flash, and a denied permission falling back to the gallery;
+- a photo of about 4000 px from a mid-range phone is cut, shrunk and uploaded in a few seconds
+  without the screen freezing (it runs in an isolate);
+- the NIN field: numeric keyboard, no suggestions or autofill, cleared when the app goes to the
+  background;
+- the identity selfie: **no provider SDK is plugged in**, so `UnavailableSelfieCapture` answers
+  "could not be taken" until one is. Run with `--dart-define=IDENTITY_FAKE=true` against a server
+  using its fake provider to see the whole flow;
+- entering a buyer's handover code, and the lock message after repeated wrong codes;
+- the collect notice before turning collect on.
+
+## Buying
+
+The buying screens (`lib/features/buy/`, design `docs/superpowers/specs/2026-11-26-07e3-buying-app-design.md`)
+start from the cart's Checkout button and from Account (My orders, Notices). Nothing in them has been run on
+a device, and no real payment or push has ever been sent. A device run should check:
+
+- a sandbox payment end to end through the real webview: the provider's page, a 3-D Secure step, and the
+  return to the app closing the view (the return page comes from `GET /app/config` as `payment_return_url`);
+  the webview opens any https page (banks move between hosts) and refuses every other scheme;
+- the result screens: paid, pending after the two-minute wait, failed, and that "paid" only ever shows after
+  the server says so;
+- the handover code on the order screen: Android keeps the window out of screenshots and the recent-apps
+  picture while it shows (`FLAG_SECURE`, `MainActivity.kt`); iOS has no equivalent set up yet;
+- push: the explanation dialog after the first paid order, the system permission, and a notice arriving. The
+  app has no Firebase project files, so `Firebase.initializeApp()` fails quietly and push stays off until the
+  owner adds `google-services.json` and `GoogleService-Info.plist` and the Android Gradle plugin (a go-live
+  step), and the server's `FCM_SERVICE_ACCOUNT_FILE`;
+- stock changing between the options and Pay (409 `allocation_changed`): the options refresh and nothing is
+  charged.
+
+## Privacy and data
+
+Account, Privacy and data (`lib/features/privacy/`, design `docs/superpowers/specs/2026-11-26-08-data-rights-design.md`)
+lets a person take a copy of their data and delete their account. Nothing in it has been run on a device. A device
+run should check:
+
+- **Download my data:** ask with the password, see "being put together", come back after a few minutes and
+  tap Save or share. The system share sheet opens with `my-data.json`; saving it to Files or Drive works, and
+  the app keeps no copy. The file opens as readable JSON and holds your own data only.
+- **Delete my account:** the explanation, then the password. With an open order, report, store or payout the page
+  lists what to finish, in words. Otherwise the app moves to the waiting screen with the date, and nothing else
+  can be opened. Killing and reopening the app, or signing in again, still lands on that screen. "Keep my account"
+  brings everything back. Signing in on another phone is signed out when the request is made.
+- text at 200%, TalkBack and VoiceOver on both flows, and a very slow connection during the request.
+
+## Chat
+
+The chat screens (`lib/features/chat/`, design `docs/superpowers/specs/2026-11-26-07e4-chat-app-design.md`)
+start from "Ask the seller" on a product, "Message the seller" on a paid order, Account (Messages) and the
+Chats tab in the Sell area. The server decides everything: the app shows what it is told (delivered, held,
+blocked, a suggested rewrite) and never judges text itself. Nothing in them has been run on a device, and the
+real tone model has not been called (the wire check uses a scripted one), so how well it judges is untested. A device run should check:
+
+- the live link: a message from the other side arrives without a refresh; switching the phone to flight mode
+  and back shows "Reconnecting" and then catches up with nothing twice (polling every 5 s fills the gap);
+- the keyboard and the composer on a small phone, at 200% text, with TalkBack and VoiceOver;
+- a blocked message (the plain-words reason, the strike count, Edit puts the text back) and a muted sender
+  (the composer is replaced by one line);
+- the team side: an owner, a manager and a staff member each see the same conversation, a buyer never sees
+  which member wrote, and a staff member who has not passed the identity check is told to do so before
+  answering;
+- a push for a new message opens that conversation.
 
 ## The market
 
@@ -70,8 +139,9 @@ who does not want the map, and with TalkBack.
 
 ### Device checklist
 
-Run on a real mid-range Android phone (2 to 3 GB of RAM), release build
-(`flutter run --release`), signed in, on 4G not Wi-Fi:
+Run on a real mid-range Android phone (2 to 3 GB of RAM), profile build
+(`flutter run --profile`, or a signed release build; a release build needs the upload key,
+see `docs/release/release-howto.md`), signed in, on 4G not Wi-Fi:
 
 - [ ] First view of the market under 1.5 s from opening the tab (the base image
       first, then tiles sharpen).
@@ -110,17 +180,9 @@ On the same phone, release build:
       its full time.
 - [ ] No dropped frames with the performance overlay on.
 
-## Before the first store upload
+## Releasing
 
-- Change the Android `applicationId` and the iOS bundle id. The project name
-  `market` and organisation `ng.market` are placeholders from before the product
-  was named Stallway; they produced `ng.market.market` in `android/app/build.gradle.kts`
-  and in `ios/Runner.xcodeproj/project.pbxproj`. Neither can be changed after
-  the app has been published.
-- Set real release signing. The Android release build still uses the debug
-  key, which is a template default.
-- Add the store link to the app config later. The update notice has no store
-  link today because `/app/config` has no store URL field (plan 7e adds it).
+The name, ids and icons live in `brand.json`: `dart run tool/apply_brand.dart` applies them to Android and iOS, and `--check` (CI) fails if a platform file has drifted. A release build is signed with the upload key or it does not build, and it refuses to start pointed at a missing, non-https or development address. Everything else (the manual release workflow, the secrets, the store forms, the merged device checklist) is in `docs/release/`: start with `release-howto.md`. **The release workflow has never run, and nothing has been run on an iPhone.** `docs/release/go-live-costs-and-placeholders.md` lists what to pay for and every placeholder to replace.
 
 ## Platform floors
 
@@ -232,6 +294,43 @@ through the app's market code. The seed puts its store in the fashion district
 on plot `fashion-1` (a `store_plots` row), so it stands on the map. The seed's store
 has dummy encrypted fields: it is good for browsing and the cart, not for
 checkout.
+
+**The selling wire check** (`test/wire/sell_wire_test.dart`) walks the seller's path:
+an access code, the identity check, a store, branches, a team member and their
+invitation, products and orders. Start the server as above with the server's fake
+identity provider (`IDENTITY_PROVIDER=fake` and a `NIN_INDEX_KEY`, see
+`server/.env.example`), and also set `WIRE_DATABASE_URL` to the scratch database's
+URL: the check promotes one fresh account to Owner there so it can issue an access
+code, and does nothing else with the database. It uses a new NIN each run (a NIN
+that has passed is taken for good). It cannot go through a payout verification
+(no bank lookup locally), a photo upload (no photo store locally) or a paid order
+(no payment locally), so those are covered by the widget tests and by the server's
+own tests only.
+
+**The chat wire check** (`test/wire/chat_wire_test.dart`) drives the real chat repository and socket: a
+buyer asks about a product, the owner sees it (the buyer stays anonymous), answers, the buyer's socket
+receives the answer, history catches up by sequence number, read marks clear the unread count and a stranger
+gets 404. It also checks the owner's inbox notice (it carries the conversation id and fixed words, never the
+buyer's text) and the moderation states: a rewrite offer sent by its id, a held message (pending for the sender
+only) and a blocked one with a strike. It needs the same server setup and `WIRE_DATABASE_URL` as the selling
+check (the fake identity provider) plus `TONE_PROVIDER=fake` (development only: the tone check goes by marker,
+`[[mild]]` rewrite, `[[serious]]` block, `[[down]]` outage; it is used only with no `ANTHROPIC_API_KEY`, and
+production refuses to start without that key). It inserts one active store and product directly in the scratch
+database, because there is no photo store locally.
+
+**The privacy wire check** (`test/wire/privacy_wire_test.dart`) runs the whole path against a real server: a wrong
+password is refused, a deletion request gates the account (403 `deletion_pending`), cancelling restores it, a
+data export is requested, built by the server's own job and downloaded, and a second request is the same file.
+Then the person asks again, the check moves the deletion date into the past in the scratch database (standing in
+for 30 days), and the server's job erases the account: the session ends, sign-in is refused and the number can
+sign up again. The jobs run once a minute, so it takes about two minutes. It needs `WIRE_DATABASE_URL` as the
+selling and chat checks do.
+
+**The buying wire check** (`test/wire/buy_wire_test.dart`) goes as far as a local server allows: the
+payment return page in the app config, an address, delivery options for an empty cart (the server refuses it
+with `cart_empty`), orders, the inbox and push registration. Start the server with `PUBLIC_REDIRECT_URL` set.
+A real checkout needs a payment provider and an active store, so it, the webview and push are not covered
+end to end.
 
 The check refuses any `WIRE_BASE_URL` whose host is not `localhost`,
 `127.0.0.1` or `[::1]`: it signs people up and asks for SMS codes, so it must

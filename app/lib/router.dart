@@ -10,6 +10,7 @@ import 'core/session/session_controller.dart';
 import 'core/strings.dart';
 import 'core/theme/tokens.dart';
 import 'core/ui/states.dart';
+import 'features/privacy/privacy_pages.dart';
 import 'features/account/account_page.dart';
 import 'features/addresses/address_form_page.dart';
 import 'features/addresses/address_list_page.dart';
@@ -29,6 +30,7 @@ import 'features/list/store_page.dart';
 import 'features/market/market_page.dart';
 import 'features/product/product_page.dart';
 import 'core/ui/springy.dart';
+import 'features/sell/sell_shell.dart';
 
 const String splashPath = '/splash';
 const String blockedPath = '/blocked';
@@ -55,6 +57,7 @@ const List<String> _signedInPrefixes = [
   accountPath,
   addressesPath,
   cartPath,
+  sellPath,
 ];
 
 bool _isUnder(String path, String prefix) =>
@@ -82,6 +85,8 @@ String? redirectFor({
   switch (state) {
     case SessionSignedOut():
       return _signedOutPaths.contains(path) ? null : signInPath;
+    case SessionDeleting():
+      return path == deletionPendingPath ? null : deletionPendingPath;
     case SessionSignedIn():
       final known = _signedInPrefixes.any((p) => _isUnder(path, p));
       if (!known) return homePath;
@@ -150,6 +155,10 @@ GoRouter buildRouter(
       ),
       // The gate notice itself is drawn over the app by MarketApp; this route
       // only gives the redirect somewhere to put the person.
+      GoRoute(
+        path: deletionPendingPath,
+        builder: (context, state) => const DeletionPendingPage(),
+      ),
       GoRoute(
         path: blockedPath,
         builder: (context, state) => const SizedBox.shrink(),
@@ -324,6 +333,10 @@ GoRouter buildRouter(
         builder: (context, state) => const AddressFormPage(),
       ),
       GoRoute(path: cartPath, builder: (context, state) => const CartPage()),
+      GoRoute(
+        path: sellPath,
+        builder: (context, state) => const SellEntryPage(),
+      ),
       ...extraRoutes,
     ],
   );

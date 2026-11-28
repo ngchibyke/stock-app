@@ -27,6 +27,9 @@ pub struct AppClientConfig {
     pub min_version_ios: Option<String>,
     pub terms_url: Option<String>,
     pub privacy_url: Option<String>,
+    /// Where each platform's store page is, for the "please update" notice. https only.
+    pub store_url_android: Option<String>,
+    pub store_url_ios: Option<String>,
     pub support_email: Option<String>,
     /// A notice shown while the service is down for maintenance; `maintenance.active`
     /// is true exactly when this is set.
@@ -81,7 +84,7 @@ fn https_url(name: &str, raw: String) -> Result<String> {
 
 /// 1 to 40 characters of letters, digits, `.`, `-`, `_`; it becomes a folder name in a URL, so
 /// `..` is refused too.
-fn assets_version(name: &str, raw: String) -> Result<String> {
+pub fn assets_version(name: &str, raw: String) -> Result<String> {
     let ok = (1..=40).contains(&raw.len())
         && raw
             .bytes()
@@ -133,6 +136,12 @@ impl AppClientConfig {
             privacy_url: get("APP_PRIVACY_URL")
                 .map(|v| https_url("APP_PRIVACY_URL", v))
                 .transpose()?,
+            store_url_android: get("APP_STORE_URL_ANDROID")
+                .map(|v| https_url("APP_STORE_URL_ANDROID", v))
+                .transpose()?,
+            store_url_ios: get("APP_STORE_URL_IOS")
+                .map(|v| https_url("APP_STORE_URL_IOS", v))
+                .transpose()?,
             support_email: get("APP_SUPPORT_EMAIL")
                 .map(|v| email("APP_SUPPORT_EMAIL", v))
                 .transpose()?,
@@ -161,6 +170,10 @@ impl AppClientConfig {
             },
             "terms_url": self.terms_url,
             "privacy_url": self.privacy_url,
+            "store_url": {
+                "android": self.store_url_android,
+                "ios": self.store_url_ios,
+            },
             "support_email": self.support_email,
             "maintenance": {
                 "active": self.maintenance_message.is_some(),
@@ -175,12 +188,30 @@ pub fn router() -> Router<AppState> {
     Router::new().route("/app/config", get(show))
 }
 
+/// The page the payment provider sends the buyer back to (`PUBLIC_REDIRECT_URL`), so the
+/// app's payment view knows when to close. It is fixed configuration with no personal data.
+fn with_return_url(mut view: serde_json::Value, url: &str) -> serde_json::Value {
+    if let Some(map) = view.as_object_mut() {
+        map.insert("payment_return_url".into(), url.into());
+    }
+    view
+}
+
 async fn show(State(state): State<AppState>) -> impl IntoResponse {
+    // Partner-powered screens show only when their flag is true. The partner never makes
+    // this route fail: any trouble reads as no features.
+    let features = crate::partners::routes::app_features(&state)
+        .await
+        .unwrap_or_default();
+    let mut view = with_return_url(state.app_config.view(), &state.payment_redirect_url);
+    if let Some(map) = view.as_object_mut() {
+        map.insert("features".into(), serde_json::json!(features));
+    }
     (
         [(
             header::CACHE_CONTROL,
             format!("public, max-age={CACHE_SECS}"),
         )],
-        Json(state.app_config.view()),
+        Json(view),
     )
 }
