@@ -15,6 +15,7 @@ import 'auth_errors.dart';
 import 'auth_repository.dart';
 import 'countdown.dart';
 import 'pending_credential.dart';
+import '../../core/ui/springy.dart';
 
 const int _codeLength = 6;
 
@@ -278,15 +279,18 @@ class _VerifyPageState extends ConsumerState<VerifyPage>
             onPressed: _verify,
           ),
           const SizedBox(height: Tokens.s3),
-          TextButton(
-            key: const ValueKey('resend-button'),
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-            onPressed: done && !_busy && !_resending ? _resend : null,
-            child: Text(
-              done
-                  ? Strings.resend
-                  : Strings.resendIn(_countdown.remainingSecs),
-              textAlign: TextAlign.center,
+          Springy(
+            enabled: done && !_busy && !_resending,
+            child: TextButton(
+              key: const ValueKey('resend-button'),
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: done && !_busy && !_resending ? _resend : null,
+              child: Text(
+                done
+                    ? Strings.resend
+                    : Strings.resendIn(_countdown.remainingSecs),
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
         ],

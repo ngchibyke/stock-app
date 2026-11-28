@@ -33,13 +33,17 @@ class _AddressListPageState extends ConsumerState<AddressListPage> {
         title: const Text(Strings.deleteConfirmTitle),
         content: const Text(Strings.deleteConfirmBody),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text(Strings.cancel),
+          Springy(
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text(Strings.cancel),
+            ),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text(Strings.delete),
+          Springy(
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text(Strings.delete),
+            ),
           ),
         ],
       ),
@@ -243,10 +247,13 @@ class _AddressCard extends StatelessWidget {
                 ],
               ),
             ),
-            IconButton(
-              tooltip: Strings.deleteAddressFor(address.recipientName),
-              onPressed: busy ? null : onDelete,
-              icon: const Icon(Icons.delete_outline),
+            Springy(
+              enabled: !busy,
+              child: IconButton(
+                tooltip: Strings.deleteAddressFor(address.recipientName),
+                onPressed: busy ? null : onDelete,
+                icon: const Icon(Icons.delete_outline),
+              ),
             ),
           ],
         ),

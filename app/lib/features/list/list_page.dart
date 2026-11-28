@@ -11,6 +11,7 @@ import '../catalog/catalog_models.dart';
 import '../catalog/catalog_repository.dart';
 import 'paged_list.dart';
 import 'rows.dart';
+import '../../core/ui/springy.dart';
 
 final categoriesProvider = FutureProvider.autoDispose<List<Category>>(
   (ref) => ref.watch(catalogRepositoryProvider).categories(),
@@ -88,10 +89,12 @@ class _ListPageState extends ConsumerState<ListPage> {
                 listenable: _search,
                 builder: (context, _) => _search.text.isEmpty
                     ? const SizedBox.shrink()
-                    : IconButton(
-                        tooltip: Strings.clearSearch,
-                        icon: const Icon(Icons.close),
-                        onPressed: _clear,
+                    : Springy(
+                        child: IconButton(
+                          tooltip: Strings.clearSearch,
+                          icon: const Icon(Icons.close),
+                          onPressed: _clear,
+                        ),
                       ),
               ),
             ),

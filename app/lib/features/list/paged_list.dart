@@ -4,6 +4,7 @@ import '../../core/strings.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/ui/states.dart';
 import '../catalog/catalog_models.dart';
+import '../../core/ui/springy.dart';
 
 /// A list loaded a page at a time by cursor, the next page asked for as the
 /// list nears its end (once per cursor). Give it a new [Key] to start over.
@@ -125,9 +126,11 @@ class _PagedListState<T> extends State<PagedList<T>> {
           }
           if (_error != null) {
             return Center(
-              child: TextButton(
-                onPressed: _next,
-                child: const Text(Strings.retry),
+              child: Springy(
+                child: TextButton(
+                  onPressed: _next,
+                  child: const Text(Strings.retry),
+                ),
               ),
             );
           }

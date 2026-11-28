@@ -12,6 +12,7 @@ import 'auth_errors.dart';
 import 'auth_repository.dart';
 import 'pending_credential.dart';
 import 'pending_reset.dart';
+import '../../core/ui/springy.dart';
 
 /// Sign in with a phone and a password.
 ///
@@ -182,10 +183,14 @@ class _SignInPageState extends ConsumerState<SignInPage> {
             if (widget.onForgot != null)
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: TextButton(
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  onPressed: widget.onForgot,
-                  child: const Text(Strings.forgotLink),
+                child: Springy(
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: widget.onForgot,
+                    child: const Text(Strings.forgotLink),
+                  ),
                 ),
               ),
             const SizedBox(height: Tokens.s5),
@@ -195,10 +200,12 @@ class _SignInPageState extends ConsumerState<SignInPage> {
               onPressed: _submit,
             ),
             const SizedBox(height: Tokens.s3),
-            TextButton(
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              onPressed: widget.onSignUp,
-              child: const Text(Strings.createAccountInstead),
+            Springy(
+              child: TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: widget.onSignUp,
+                child: const Text(Strings.createAccountInstead),
+              ),
             ),
           ],
         ),

@@ -136,9 +136,11 @@ class _AskSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: Tokens.s2),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text(Strings.locationNotNow),
+            Springy(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text(Strings.locationNotNow),
+              ),
             ),
           ],
         ),

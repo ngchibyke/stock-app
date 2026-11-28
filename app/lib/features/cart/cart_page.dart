@@ -99,9 +99,11 @@ class _CartPageState extends ConsumerState<CartPage> {
       builder: (context) => AlertDialog(
         title: Text(Strings.removeItemQuestion(line.productName)),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text(Strings.cancel),
+          Springy(
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text(Strings.cancel),
+            ),
           ),
           Springy(
             child: FilledButton(

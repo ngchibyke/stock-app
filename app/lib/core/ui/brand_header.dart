@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../strings.dart';
 import '../theme/tokens.dart';
+import 'springy.dart';
 
 /// The entry-screen layout: a brand gradient header (wordmark, title,
 /// subtitle) with the `bg` sheet rising from the bottom. The whole screen
@@ -64,12 +65,14 @@ class BrandHeaderScaffold extends StatelessWidget {
                               label: Strings.back,
                               excludeSemantics: true,
                               onTap: () => Navigator.maybePop(context),
-                              child: IconButton(
-                                tooltip: Strings.back,
-                                onPressed: () => Navigator.maybePop(context),
-                                icon: const Icon(
-                                  Icons.arrow_back,
-                                  color: Tokens.onHeader,
+                              child: Springy(
+                                child: IconButton(
+                                  tooltip: Strings.back,
+                                  onPressed: () => Navigator.maybePop(context),
+                                  icon: const Icon(
+                                    Icons.arrow_back,
+                                    color: Tokens.onHeader,
+                                  ),
                                 ),
                               ),
                             )

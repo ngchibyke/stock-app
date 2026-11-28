@@ -99,7 +99,24 @@ Future<void> _pumpPage(
   );
 }
 
+/// Whether touching [f] squashes the control around it.
+Future<void> _expectSquash(WidgetTester tester, Finder f) async {
+  final g = await tester.startGesture(tester.getCenter(f));
+  await tester.pump();
+  final scales = tester.widgetList<AnimatedScale>(
+    find.ancestor(of: f, matching: find.byType(AnimatedScale)),
+  );
+  expect(scales.map((s) => s.scale), contains(0.96));
+  await g.cancel();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
 void main() {
+  testWidgets('an_account_row_squashes_on_touch', (tester) async {
+    await _openAccount(tester);
+    await _expectSquash(tester, find.text(Strings.addresses));
+  });
+
   testWidgets('the_account_page_shows_name_phone_role_and_version', (
     tester,
   ) async {
