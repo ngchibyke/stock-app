@@ -9,6 +9,7 @@ import '../../core/paths.dart';
 import '../../core/strings.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/ui/pressable.dart';
+import '../../core/ui/rolling_number.dart';
 import '../../core/ui/states.dart';
 import 'cart.dart';
 import 'cart_repository.dart';
@@ -324,7 +325,7 @@ class _Line extends StatelessWidget {
 }
 
 /// Minus, the count, plus. The count only changes when the server answers.
-class _Stepper extends StatelessWidget {
+class _Stepper extends StatefulWidget {
   const _Stepper({
     required this.quantity,
     required this.busy,
@@ -341,7 +342,23 @@ class _Stepper extends StatelessWidget {
   static const max = 100;
 
   @override
+  State<_Stepper> createState() => _StepperState();
+}
+
+class _StepperState extends State<_Stepper> {
+  /// The last quantity seen while not waiting, so the number rolls where the
+  /// buyer can see it once the server has answered.
+  late int _shown = widget.quantity;
+
+  @override
+  void didUpdateWidget(_Stepper old) {
+    super.didUpdateWidget(old);
+    if (!widget.busy) _shown = widget.quantity;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final _Stepper(:quantity, :busy, :onMinus, :onPlus) = widget;
     final tokens = context.tokens;
     Widget button(IconData icon, String label, VoidCallback? onTap) =>
         Pressable(
@@ -373,23 +390,31 @@ class _Stepper extends StatelessWidget {
           button(Icons.remove, Strings.decreaseQuantity, busy ? null : onMinus),
           SizedBox(
             width: 28,
-            child: busy
-                ? const Center(
-                    child: SizedBox.square(
-                      dimension: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                : Text(
-                    '$quantity',
-                    textAlign: TextAlign.center,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Visibility(
+                  visible: !busy,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  maintainSize: true,
+                  child: RollingNumber(
+                    value: _shown,
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
+                ),
+                if (busy)
+                  const SizedBox.square(
+                    dimension: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+              ],
+            ),
           ),
           button(
             Icons.add,
             Strings.increaseQuantity,
-            busy || quantity >= max ? null : onPlus,
+            busy || quantity >= _Stepper.max ? null : onPlus,
           ),
         ],
       ),

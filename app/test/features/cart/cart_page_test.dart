@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:market/core/api/api_error.dart';
@@ -154,6 +156,35 @@ void main() {
     expect(find.text(Strings.cartEmptyTitle), findsNothing);
   });
 
+  testWidgets('the_first_load_does_not_shake_the_badge', (tester) async {
+    final notifier = _Reloading();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [cartProvider.overrideWith(() => notifier)],
+        child: MaterialApp(
+          theme: lightTheme(),
+          home: const Scaffold(body: Center(child: CartButton())),
+        ),
+      ),
+    );
+    await tester.pump();
+    // Signed out and empty, then the real cart loads.
+    notifier.reload();
+    await tester.pump();
+    notifier.next.complete(
+      Cart(items: [fakeLine('a', quantity: 2)], totalKobo: 0),
+    );
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    for (final w in tester.widgetList<Transform>(
+      find.byKey(const Key('wobble')),
+    )) {
+      expect(w.transform.isIdentity(), isTrue);
+    }
+    expect(find.text('2'), findsOneWidget);
+  });
+
   testWidgets('badge_label_reads_the_count', (tester) async {
     Future<void> show(Cart cart) async {
       await tester.pumpWidget(
@@ -191,6 +222,19 @@ void main() {
     );
     expect(Strings.cartLabel(1), 'Cart, 1 item');
   });
+}
+
+class _Reloading extends CartNotifier {
+  final next = Completer<Cart>();
+  bool _again = false;
+
+  void reload() {
+    _again = true;
+    ref.invalidateSelf();
+  }
+
+  @override
+  Future<Cart> build() async => _again ? await next.future : Cart.empty;
 }
 
 class _Fixed extends CartNotifier {
