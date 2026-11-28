@@ -10,6 +10,7 @@ import '../../core/ui/states.dart';
 import 'address.dart';
 import 'address_errors.dart';
 import 'address_repository.dart';
+import '../../core/ui/springy.dart';
 
 /// The person's saved delivery addresses. They are held in memory only and
 /// dropped when this page goes away or the person signs out.
@@ -107,11 +108,13 @@ class _AddressListPageState extends ConsumerState<AddressListPage> {
                     Tokens.s4,
                     Tokens.s4,
                   ),
-                  child: FilledButton(
-                    onPressed: () => context.push(newAddressPath),
-                    child: const Text(
-                      Strings.addAddress,
-                      textAlign: TextAlign.center,
+                  child: Springy(
+                    child: FilledButton(
+                      onPressed: () => context.push(newAddressPath),
+                      child: const Text(
+                        Strings.addAddress,
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                   ),
                 ),

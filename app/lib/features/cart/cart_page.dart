@@ -12,6 +12,7 @@ import '../../core/ui/pressable.dart';
 import '../../core/ui/states.dart';
 import 'cart.dart';
 import 'cart_repository.dart';
+import '../../core/ui/springy.dart';
 
 /// The cart, grouped by store. Every amount on it is the server's.
 class CartPage extends ConsumerStatefulWidget {
@@ -63,9 +64,11 @@ class _CartPageState extends ConsumerState<CartPage> {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text(Strings.cancel),
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text(Strings.remove),
+          Springy(
+            child: FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text(Strings.remove),
+            ),
           ),
         ],
       ),

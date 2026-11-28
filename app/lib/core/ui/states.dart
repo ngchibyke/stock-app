@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../strings.dart';
 import '../theme/tokens.dart';
+import 'springy.dart';
 
 /// A grey placeholder block shown while content loads. It pulses gently, and
 /// stands still when the system asks for reduced motion.
@@ -107,7 +108,12 @@ class EmptyState extends StatelessWidget {
           ],
           if (hasAction) ...[
             const SizedBox(height: Tokens.s5),
-            FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+            Springy(
+              child: FilledButton(
+                onPressed: onAction,
+                child: Text(actionLabel!),
+              ),
+            ),
           ],
         ],
       ),
@@ -153,9 +159,11 @@ class ErrorState extends StatelessWidget {
               label: Strings.retry,
               excludeSemantics: true,
               onTap: onRetry,
-              child: OutlinedButton(
-                onPressed: onRetry,
-                child: const Text(Strings.retry),
+              child: Springy(
+                child: OutlinedButton(
+                  onPressed: onRetry,
+                  child: const Text(Strings.retry),
+                ),
               ),
             ),
           ],
@@ -213,10 +221,13 @@ class LoadingButton extends StatelessWidget {
       label: loading ? '$label, ${Strings.loading}' : label,
       excludeSemantics: true,
       onTap: enabled ? onPressed : null,
-      child: FilledButton(
-        // A no-op while loading keeps the button looking active but inert.
-        onPressed: onPressed == null ? null : (loading ? () {} : onPressed),
-        child: content,
+      child: Springy(
+        enabled: enabled,
+        child: FilledButton(
+          // A no-op while loading keeps the button looking active but inert.
+          onPressed: onPressed == null ? null : (loading ? () {} : onPressed),
+          child: content,
+        ),
       ),
     );
   }

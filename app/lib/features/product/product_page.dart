@@ -11,6 +11,7 @@ import '../cart/cart_button.dart';
 import '../cart/cart_repository.dart';
 import '../catalog/catalog_models.dart';
 import '../catalog/catalog_repository.dart';
+import '../../core/ui/springy.dart';
 
 final productProvider = FutureProvider.autoDispose
     .family<ProductDetail, String>(
@@ -375,15 +376,18 @@ class _LoadedState extends ConsumerState<_Loaded> {
             top: false,
             child: Padding(
               padding: const EdgeInsets.all(Tokens.s4),
-              child: FilledButton(
-                key: _addKey,
-                onPressed: variant == null || soldOut || _adding
-                    ? null
-                    : () => _add(variant),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(Tokens.minTap + 4),
+              child: Springy(
+                enabled: variant != null && !soldOut && !_adding,
+                child: FilledButton(
+                  key: _addKey,
+                  onPressed: variant == null || soldOut || _adding
+                      ? null
+                      : () => _add(variant),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(Tokens.minTap + 4),
+                  ),
+                  child: const Text(Strings.addToCart),
                 ),
-                child: const Text(Strings.addToCart),
               ),
             ),
           ),

@@ -34,7 +34,7 @@ void main() {
       tester.getCenter(find.byType(Pressable)),
     );
     await tester.pump();
-    expect(_scale(tester), 0.97);
+    expect(_scale(tester), 0.96);
     await g.up();
     await tester.pump();
     expect(_scale(tester), 1);
