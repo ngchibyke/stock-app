@@ -92,6 +92,24 @@ Run on a real mid-range Android phone (2 to 3 GB of RAM), release build
 - [ ] Airplane mode after one visit: the market shows from cache with the
       offline line; opening a room shows its error with a retry.
 
+### Controls checklist
+
+On the same phone, release build:
+
+- [ ] Buttons, chips, rows and tabs squash on touch and spring back.
+- [ ] "Add to cart" shows the spinner, draws a tick and one halo, then returns.
+- [ ] The cart number rolls and the bag and badge move; nothing moves while the
+      app is first loading.
+- [ ] Holding the bin removes after the red sweep; letting go early does not;
+      Undo puts the item back.
+- [ ] Scrolling the cart or address list with a finger on a bin removes nothing.
+- [ ] A wrong form entry shakes the field once; code digits pop in.
+- [ ] Popups spring in.
+- [ ] TalkBack: removing a cart item and deleting an address ask first.
+- [ ] Remove animations on: no squash, wobble or roll; the hold still takes
+      its full time.
+- [ ] No dropped frames with the performance overlay on.
+
 ## Before the first store upload
 
 - Change the Android `applicationId` and the iOS bundle id. The project name

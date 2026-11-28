@@ -75,6 +75,7 @@ abstract final class Strings {
   // The address book.
   static const String cancel = 'Cancel';
   static const String delete = 'Delete';
+  static const String holdToDelete = 'Hold to delete';
   static const String addAddress = 'Add an address';
   static const String addressesEmptyTitle = 'No addresses yet';
   static const String addressesEmptyBody =

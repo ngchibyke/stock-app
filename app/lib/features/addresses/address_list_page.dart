@@ -10,6 +10,7 @@ import '../../core/ui/states.dart';
 import 'address.dart';
 import 'address_errors.dart';
 import 'address_repository.dart';
+import '../../core/ui/hold_button.dart';
 import '../../core/ui/spring_dialog.dart';
 import '../../core/ui/springy.dart';
 
@@ -50,7 +51,12 @@ class _AddressListPageState extends ConsumerState<AddressListPage> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    await _delete(address);
+  }
 
+  /// The deletion is final: there is no Undo, and no copy is kept.
+  Future<void> _delete(Address address) async {
+    if (_deleting.contains(address.id)) return;
     setState(() => _deleting.add(address.id));
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -102,7 +108,8 @@ class _AddressListPageState extends ConsumerState<AddressListPage> {
                     itemBuilder: (context, i) => _AddressCard(
                       address: list[i],
                       busy: _deleting.contains(list[i].id),
-                      onDelete: () => _confirmDelete(list[i]),
+                      onDelete: () => _delete(list[i]),
+                      onAssistiveDelete: () => _confirmDelete(list[i]),
                     ),
                   ),
                 ),
@@ -192,11 +199,17 @@ class _AddressCard extends StatelessWidget {
     required this.address,
     required this.busy,
     required this.onDelete,
+    required this.onAssistiveDelete,
   });
 
   final Address address;
   final bool busy;
+
+  /// Deletes at once, after the control has been held.
   final VoidCallback onDelete;
+
+  /// Asks first, for people who cannot be asked to hold.
+  final VoidCallback onAssistiveDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -248,12 +261,15 @@ class _AddressCard extends StatelessWidget {
                 ],
               ),
             ),
-            Springy(
-              enabled: !busy,
-              child: IconButton(
-                tooltip: Strings.deleteAddressFor(address.recipientName),
-                onPressed: busy ? null : onDelete,
-                icon: const Icon(Icons.delete_outline),
+            HoldButton(
+              semanticLabel: Strings.deleteAddressFor(address.recipientName),
+              hint: Strings.holdToDelete,
+              radius: Tokens.minTap / 2,
+              onHeld: busy ? null : onDelete,
+              onAssistive: busy ? null : onAssistiveDelete,
+              child: Icon(
+                Icons.delete_outline,
+                color: busy ? colors.line : colors.ink,
               ),
             ),
           ],
