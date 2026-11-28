@@ -8,6 +8,7 @@ import 'sell_models.dart';
 import 'sell_repository.dart';
 import 'sell_strings.dart';
 import 'sell_widgets.dart';
+import '../../core/ui/springy.dart';
 
 final reviewsProvider = FutureProvider.autoDispose
     .family<List<SellReview>, String>(
@@ -62,19 +63,21 @@ class ReviewsPage extends ConsumerWidget {
                       ] else if (store.role.isManagerUp)
                         Align(
                           alignment: Alignment.centerLeft,
-                          child: TextButton(
-                            onPressed: () async {
-                              final sent = await showModalBottomSheet<bool>(
-                                context: context,
-                                isScrollControlled: true,
-                                showDragHandle: true,
-                                builder: (_) => _ReplySheet(review: r),
-                              );
-                              if (sent == true) {
-                                ref.invalidate(reviewsProvider(store.slug));
-                              }
-                            },
-                            child: const Text(SellStrings.reply),
+                          child: Springy(
+                            child: TextButton(
+                              onPressed: () async {
+                                final sent = await showModalBottomSheet<bool>(
+                                  context: context,
+                                  isScrollControlled: true,
+                                  showDragHandle: true,
+                                  builder: (_) => _ReplySheet(review: r),
+                                );
+                                if (sent == true) {
+                                  ref.invalidate(reviewsProvider(store.slug));
+                                }
+                              },
+                              child: const Text(SellStrings.reply),
+                            ),
                           ),
                         ),
                     ],

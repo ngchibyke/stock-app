@@ -8,6 +8,7 @@ import '../../core/ui/states.dart';
 import 'sell_models.dart';
 import 'sell_providers.dart';
 import 'sell_strings.dart';
+import '../../core/ui/springy.dart';
 
 /// Loading, error and data for an [AsyncValue], in the app's usual states.
 class AsyncBody<T> extends StatelessWidget {
@@ -213,10 +214,12 @@ AppBar sellRootAppBar(BuildContext context, String title) => AppBar(
   title: Text(title),
   backgroundColor: context.tokens.bg,
   surfaceTintColor: const Color(0x00000000),
-  leading: IconButton(
-    tooltip: SellStrings.backToShopping,
-    icon: const Icon(Icons.close),
-    onPressed: () => Navigator.of(context).maybePop(),
+  leading: Springy(
+    child: IconButton(
+      tooltip: SellStrings.backToShopping,
+      icon: const Icon(Icons.close),
+      onPressed: () => Navigator.of(context).maybePop(),
+    ),
   ),
   actions: const [StoreSwitchButton()],
 );
@@ -229,28 +232,30 @@ class StoreSwitchButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final stores = ref.watch(myStoresProvider).value ?? const <SellStore>[];
     if (stores.length < 2) return const SizedBox.shrink();
-    return IconButton(
-      tooltip: SellStrings.switchStore,
-      icon: const Icon(Icons.swap_horiz),
-      onPressed: () => showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        builder: (context) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final s in stores)
-                SellRow(
-                  title: s.name,
-                  trailing: s.id == ref.read(selectedStoreProvider)?.id
-                      ? const Icon(Icons.check)
-                      : null,
-                  onTap: () {
-                    ref.read(selectedStoreIdProvider.notifier).choose(s.id);
-                    Navigator.of(context).pop();
-                  },
-                ),
-            ],
+    return Springy(
+      child: IconButton(
+        tooltip: SellStrings.switchStore,
+        icon: const Icon(Icons.swap_horiz),
+        onPressed: () => showModalBottomSheet<void>(
+          context: context,
+          showDragHandle: true,
+          builder: (context) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final s in stores)
+                  SellRow(
+                    title: s.name,
+                    trailing: s.id == ref.read(selectedStoreProvider)?.id
+                        ? const Icon(Icons.check)
+                        : null,
+                    onTap: () {
+                      ref.read(selectedStoreIdProvider.notifier).choose(s.id);
+                      Navigator.of(context).pop();
+                    },
+                  ),
+              ],
+            ),
           ),
         ),
       ),

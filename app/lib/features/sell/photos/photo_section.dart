@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/ui/pressable.dart';
 import '../sell_strings.dart';
+import '../../../core/ui/springy.dart';
 
 /// The most photos one product holds (the server takes 1 to 10).
 const int maxProductPhotos = 10;
@@ -70,9 +71,11 @@ class PhotoSection extends StatelessWidget {
                 style: theme.textTheme.titleMedium,
               ),
             ),
-            TextButton(
-              onPressed: onGuide,
-              child: const Text(SellStrings.guideTitle),
+            Springy(
+              child: TextButton(
+                onPressed: onGuide,
+                child: const Text(SellStrings.guideTitle),
+              ),
             ),
           ],
         ),
@@ -101,18 +104,22 @@ class PhotoSection extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onCamera,
-                  icon: const Icon(Icons.photo_camera_outlined),
-                  label: const Text(SellStrings.takePhoto),
+                child: Springy(
+                  child: OutlinedButton.icon(
+                    onPressed: onCamera,
+                    icon: const Icon(Icons.photo_camera_outlined),
+                    label: const Text(SellStrings.takePhoto),
+                  ),
                 ),
               ),
               const SizedBox(width: Tokens.s2),
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onGallery,
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: const Text(SellStrings.fromGallery),
+                child: Springy(
+                  child: OutlinedButton.icon(
+                    onPressed: onGallery,
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: const Text(SellStrings.fromGallery),
+                  ),
                 ),
               ),
             ],

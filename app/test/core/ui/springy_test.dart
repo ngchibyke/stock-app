@@ -61,6 +61,35 @@ void main() {
     await g.up();
   });
 
+  testWidgets('a_disabled_button_stays_still_without_being_told', (
+    tester,
+  ) async {
+    for (final button in <Widget>[
+      const FilledButton(onPressed: null, child: Text('Go')),
+      const TextButton(onPressed: null, child: Text('Go')),
+      const IconButton(onPressed: null, icon: Text('Go')),
+      const FloatingActionButton(onPressed: null, child: Text('Go')),
+    ]) {
+      await pumpApp(tester, Center(child: Springy(child: button)));
+      final g = await _down(tester);
+      expect(
+        tester
+            .widget<AnimatedScale>(
+              find
+                  .descendant(
+                    of: find.byType(Springy),
+                    matching: find.byType(AnimatedScale),
+                  )
+                  .first,
+            )
+            .scale,
+        1,
+        reason: '$button',
+      );
+      await g.up();
+    }
+  });
+
   testWidgets('disabled_stays_still', (tester) async {
     await _pump(tester, enabled: false);
     final g = await _down(tester);

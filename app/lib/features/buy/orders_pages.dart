@@ -15,6 +15,8 @@ import 'buy_repository.dart';
 import 'buy_strings.dart';
 import 'checkout_page.dart' show ErrorLine;
 import 'dispute_pages.dart';
+import '../../core/ui/springy.dart';
+import '../../core/ui/spring_dialog.dart';
 
 Future<T?> _push<T>(BuildContext context, Widget page) =>
     Navigator.of(context).push<T>(MaterialPageRoute<T>(builder: (_) => page));
@@ -115,34 +117,38 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                         if (i == _orders.length) {
                           return Padding(
                             padding: const EdgeInsets.all(Tokens.s4),
-                            child: OutlinedButton(
-                              onPressed: _more ? null : () => _load(),
-                              child: const Text(BuyStrings.loadMore),
+                            child: Springy(
+                              child: OutlinedButton(
+                                onPressed: _more ? null : () => _load(),
+                                child: const Text(BuyStrings.loadMore),
+                              ),
                             ),
                           );
                         }
                         final o = _orders[i];
-                        return ListTile(
-                          minTileHeight: Tokens.minTap,
-                          title: Text(
-                            o.lines.isEmpty
-                                ? formatNaira(o.totalKobo)
-                                : '${o.lines.first.name}${o.lines.length > 1 ? ' +${o.lines.length - 1}' : ''}',
-                          ),
-                          subtitle: Text(
-                            '${BuyStrings.statusLabel(o.status)}  ·  ${formatNaira(o.totalKobo)}',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: tokens.mute,
+                        return Springy(
+                          child: ListTile(
+                            minTileHeight: Tokens.minTap,
+                            title: Text(
+                              o.lines.isEmpty
+                                  ? formatNaira(o.totalKobo)
+                                  : '${o.lines.first.name}${o.lines.length > 1 ? ' +${o.lines.length - 1}' : ''}',
                             ),
+                            subtitle: Text(
+                              '${BuyStrings.statusLabel(o.status)}  ·  ${formatNaira(o.totalKobo)}',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: tokens.mute,
+                              ),
+                            ),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () async {
+                              await _push<void>(
+                                context,
+                                BuyOrderPage(orderId: o.id),
+                              );
+                              unawaited(_load(reset: true));
+                            },
                           ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () async {
-                            await _push<void>(
-                              context,
-                              BuyOrderPage(orderId: o.id),
-                            );
-                            unawaited(_load(reset: true));
-                          },
                         );
                       },
                     ),
@@ -212,22 +218,26 @@ class _BuyOrderPageState extends ConsumerState<BuyOrderPage> {
     String body,
     Future<void> Function() run,
   ) async {
-    final sure = await showDialog<bool>(
+    final sure = await showSpringDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
         content: Text(body),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text(BuyStrings.keep),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, Tokens.minTap),
+          Springy(
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text(BuyStrings.keep),
             ),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text(BuyStrings.confirm),
+          ),
+          Springy(
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, Tokens.minTap),
+              ),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text(BuyStrings.confirm),
+            ),
           ),
         ],
       ),
@@ -344,11 +354,13 @@ class _BuyOrderPageState extends ConsumerState<BuyOrderPage> {
                           ),
                         ),
                       if (t.trackingUrl != null)
-                        TextButton(
-                          onPressed: () => ref.read(externalLinkOpenerProvider)(
-                            Uri.parse(t.trackingUrl!),
+                        Springy(
+                          child: TextButton(
+                            onPressed: () => ref.read(
+                              externalLinkOpenerProvider,
+                            )(Uri.parse(t.trackingUrl!)),
+                            child: const Text(BuyStrings.openTracking),
                           ),
-                          child: const Text(BuyStrings.openTracking),
                         ),
                       if (t.pickupBranch != null) ...[
                         const SizedBox(height: Tokens.s4),
@@ -407,50 +419,63 @@ class _BuyOrderPageState extends ConsumerState<BuyOrderPage> {
                       ),
                     if (o.canCancel) ...[
                       const SizedBox(height: Tokens.s2),
-                      OutlinedButton(
-                        onPressed: _busy
-                            ? null
-                            : () => _act(
-                                BuyStrings.cancel,
-                                BuyStrings.cancelBody,
-                                () => repo.cancel(o.id),
-                              ),
-                        child: const Text(BuyStrings.cancel),
+                      Springy(
+                        child: OutlinedButton(
+                          onPressed: _busy
+                              ? null
+                              : () => _act(
+                                  BuyStrings.cancel,
+                                  BuyStrings.cancelBody,
+                                  () => repo.cancel(o.id),
+                                ),
+                          child: const Text(BuyStrings.cancel),
+                        ),
                       ),
                     ],
                     if (o.canMessage) ...[
                       const SizedBox(height: Tokens.s2),
-                      OutlinedButton(
-                        onPressed: () => openOrderChat(context, ref, o.id),
-                        child: const Text(ChatStrings.messageSeller),
+                      Springy(
+                        child: OutlinedButton(
+                          onPressed: () => openOrderChat(context, ref, o.id),
+                          child: const Text(ChatStrings.messageSeller),
+                        ),
                       ),
                     ],
                     if (o.canReport) ...[
                       const SizedBox(height: Tokens.s2),
-                      OutlinedButton(
-                        onPressed: () async {
-                          await _push<void>(context, ReportPage(orderId: o.id));
-                          unawaited(_load());
-                        },
-                        child: const Text(BuyStrings.reportProblem),
+                      Springy(
+                        child: OutlinedButton(
+                          onPressed: () async {
+                            await _push<void>(
+                              context,
+                              ReportPage(orderId: o.id),
+                            );
+                            unawaited(_load());
+                          },
+                          child: const Text(BuyStrings.reportProblem),
+                        ),
                       ),
                     ],
                     if (o.disputeId != null) ...[
                       const SizedBox(height: Tokens.s2),
-                      OutlinedButton(
-                        onPressed: () => _push<void>(
-                          context,
-                          DisputeStatusPage(disputeId: o.disputeId!),
+                      Springy(
+                        child: OutlinedButton(
+                          onPressed: () => _push<void>(
+                            context,
+                            DisputeStatusPage(disputeId: o.disputeId!),
+                          ),
+                          child: const Text(BuyStrings.seeReport),
                         ),
-                        child: const Text(BuyStrings.seeReport),
                       ),
                     ],
                     if (o.canReview) ...[
                       const SizedBox(height: Tokens.s2),
-                      OutlinedButton(
-                        onPressed: () =>
-                            _push<void>(context, ReviewPage(orderId: o.id)),
-                        child: const Text(BuyStrings.leaveReview),
+                      Springy(
+                        child: OutlinedButton(
+                          onPressed: () =>
+                              _push<void>(context, ReviewPage(orderId: o.id)),
+                          child: const Text(BuyStrings.leaveReview),
+                        ),
                       ),
                     ],
                   ],

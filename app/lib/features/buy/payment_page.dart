@@ -11,6 +11,7 @@ import 'buy_models.dart';
 import 'buy_repository.dart';
 import 'buy_strings.dart';
 import 'payment_rules.dart';
+import '../../core/ui/springy.dart';
 
 /// Shows the provider's payment page. A seam, so tests replace the platform
 /// browser: [onReturn] is called once when the provider sends the buyer back.
@@ -224,9 +225,11 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
         automaticallyImplyLeading: false,
         actions: [
           if (_stage == _Stage.paying)
-            TextButton(
-              onPressed: _check,
-              child: const Text(BuyStrings.closePayment),
+            Springy(
+              child: TextButton(
+                onPressed: _check,
+                child: const Text(BuyStrings.closePayment),
+              ),
             ),
         ],
       ),

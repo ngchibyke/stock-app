@@ -11,6 +11,8 @@ import 'sell_providers.dart';
 import 'sell_repository.dart';
 import 'sell_strings.dart';
 import 'sell_widgets.dart';
+import '../../core/ui/springy.dart';
+import '../../core/ui/spring_dialog.dart';
 
 final teamProvider = FutureProvider.autoDispose.family<Team, String>(
   (ref, storeId) => ref.watch(sellRepositoryProvider).team(storeId),
@@ -37,13 +39,15 @@ class TeamTab extends ConsumerWidget {
       backgroundColor: context.tokens.bg,
       appBar: sellRootAppBar(context, SellStrings.teamTitle),
       floatingActionButton: owner
-          ? FloatingActionButton.extended(
-              onPressed: () async {
-                await pushPage<void>(context, InvitePage(store: store));
-                ref.invalidate(teamProvider(store.id));
-              },
-              icon: const Icon(Icons.person_add_alt),
-              label: const Text(SellStrings.inviteTitle),
+          ? Springy(
+              child: FloatingActionButton.extended(
+                onPressed: () async {
+                  await pushPage<void>(context, InvitePage(store: store));
+                  ref.invalidate(teamProvider(store.id));
+                },
+                icon: const Icon(Icons.person_add_alt),
+                label: const Text(SellStrings.inviteTitle),
+              ),
             )
           : null,
       body: AsyncBody<Team>(
@@ -63,14 +67,16 @@ class TeamTab extends ConsumerWidget {
                 subtitle:
                     '${roleLabel(m.role)}${m.branch == null ? '' : '  ·  ${m.branch!.name}'}',
                 trailing: owner
-                    ? TextButton(
-                        onPressed: () async {
-                          await ref
-                              .read(sellRepositoryProvider)
-                              .removeMember(store.id, m.userId);
-                          ref.invalidate(teamProvider(store.id));
-                        },
-                        child: const Text(SellStrings.remove),
+                    ? Springy(
+                        child: TextButton(
+                          onPressed: () async {
+                            await ref
+                                .read(sellRepositoryProvider)
+                                .removeMember(store.id, m.userId);
+                            ref.invalidate(teamProvider(store.id));
+                          },
+                          child: const Text(SellStrings.remove),
+                        ),
                       )
                     : null,
               ),
@@ -93,14 +99,16 @@ class TeamTab extends ConsumerWidget {
                 subtitle:
                     '${roleLabel(i.role)}${i.branch == null ? '' : '  ·  ${i.branch!.name}'}',
                 trailing: owner
-                    ? TextButton(
-                        onPressed: () async {
-                          await ref
-                              .read(sellRepositoryProvider)
-                              .revokeInvite(store.id, i.id);
-                          ref.invalidate(teamProvider(store.id));
-                        },
-                        child: const Text(SellStrings.revoke),
+                    ? Springy(
+                        child: TextButton(
+                          onPressed: () async {
+                            await ref
+                                .read(sellRepositoryProvider)
+                                .revokeInvite(store.id, i.id);
+                            ref.invalidate(teamProvider(store.id));
+                          },
+                          child: const Text(SellStrings.revoke),
+                        ),
                       )
                     : null,
               ),
@@ -259,27 +267,31 @@ class InvitesPage extends ConsumerWidget {
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          TextButton(
-                            onPressed: () async {
-                              await ref
-                                  .read(sellRepositoryProvider)
-                                  .answerInvite(i.id, accept: false);
-                              ref.invalidate(myInvitesProvider);
-                            },
-                            child: const Text(SellStrings.decline),
-                          ),
-                          FilledButton(
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, Tokens.minTap),
+                          Springy(
+                            child: TextButton(
+                              onPressed: () async {
+                                await ref
+                                    .read(sellRepositoryProvider)
+                                    .answerInvite(i.id, accept: false);
+                                ref.invalidate(myInvitesProvider);
+                              },
+                              child: const Text(SellStrings.decline),
                             ),
-                            onPressed: () async {
-                              await ref
-                                  .read(sellRepositoryProvider)
-                                  .answerInvite(i.id, accept: true);
-                              ref.invalidate(myInvitesProvider);
-                              ref.invalidate(myStoresProvider);
-                            },
-                            child: const Text(SellStrings.accept),
+                          ),
+                          Springy(
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, Tokens.minTap),
+                              ),
+                              onPressed: () async {
+                                await ref
+                                    .read(sellRepositoryProvider)
+                                    .answerInvite(i.id, accept: true);
+                                ref.invalidate(myInvitesProvider);
+                                ref.invalidate(myStoresProvider);
+                              },
+                              child: const Text(SellStrings.accept),
+                            ),
                           ),
                         ],
                       ),
@@ -306,13 +318,15 @@ class BranchesPage extends ConsumerWidget {
       backgroundColor: context.tokens.bg,
       appBar: sellAppBar(context, SellStrings.branchesTitle),
       floatingActionButton: owner
-          ? FloatingActionButton.extended(
-              onPressed: () async {
-                await pushPage<void>(context, BranchFormPage(store: store));
-                ref.invalidate(branchesProvider(store.id));
-              },
-              icon: const Icon(Icons.add),
-              label: const Text(SellStrings.addBranch),
+          ? Springy(
+              child: FloatingActionButton.extended(
+                onPressed: () async {
+                  await pushPage<void>(context, BranchFormPage(store: store));
+                  ref.invalidate(branchesProvider(store.id));
+                },
+                icon: const Icon(Icons.add),
+                label: const Text(SellStrings.addBranch),
+              ),
             )
           : null,
       body: AsyncBody<List<Branch>>(
@@ -397,19 +411,23 @@ class _BranchFormPageState extends ConsumerState<BranchFormPage>
       setState(() => _collect = false);
       return;
     }
-    final sure = await showDialog<bool>(
+    final sure = await showSpringDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text(SellStrings.collectSwitch),
         content: const Text(SellStrings.collectNotice),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text(SellStrings.cancel),
+          Springy(
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text(SellStrings.cancel),
+            ),
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text(SellStrings.collectConfirm),
+          Springy(
+            child: FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text(SellStrings.collectConfirm),
+            ),
           ),
         ],
       ),
@@ -441,19 +459,23 @@ class _BranchFormPageState extends ConsumerState<BranchFormPage>
   Future<void> _close() async {
     final b = widget.branch;
     if (b == null) return;
-    final sure = await showDialog<bool>(
+    final sure = await showSpringDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text(SellStrings.closeBranch),
         content: const Text(SellStrings.closeBranchBody),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text(SellStrings.cancel),
+          Springy(
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text(SellStrings.cancel),
+            ),
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text(SellStrings.closeBranch),
+          Springy(
+            child: FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text(SellStrings.closeBranch),
+            ),
           ),
         ],
       ),
@@ -540,11 +562,13 @@ class _BranchFormPageState extends ConsumerState<BranchFormPage>
           ),
           if (widget.branch != null) ...[
             const SizedBox(height: Tokens.s2),
-            TextButton(
-              onPressed: busy ? null : _close,
-              child: Text(
-                SellStrings.closeBranch,
-                style: TextStyle(color: context.tokens.errorText),
+            Springy(
+              child: TextButton(
+                onPressed: busy ? null : _close,
+                child: Text(
+                  SellStrings.closeBranch,
+                  style: TextStyle(color: context.tokens.errorText),
+                ),
               ),
             ),
           ],

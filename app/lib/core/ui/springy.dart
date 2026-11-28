@@ -25,7 +25,14 @@ class _SpringyState extends State<Springy> {
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final pressed = _from != null && widget.enabled && !still;
+    // A stock button that cannot be used does not move.
+    final usable = switch (widget.child) {
+      final ButtonStyleButton b => b.enabled,
+      final IconButton b => b.onPressed != null,
+      final FloatingActionButton b => b.onPressed != null,
+      _ => true,
+    };
+    final pressed = _from != null && widget.enabled && usable && !still;
     return Listener(
       onPointerDown: (e) => _set(e.position),
       onPointerMove: (e) {

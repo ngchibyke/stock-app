@@ -18,6 +18,8 @@ import 'sell_widgets.dart';
 import 'store_forms.dart';
 import 'store_tab.dart';
 import 'team_branches.dart';
+import '../../core/ui/pop_destination.dart';
+import '../../core/ui/springy.dart';
 
 /// Where the selling area starts. It works out what the person still has to do
 /// (an access code, the identity check, their first store) and shows that, or the
@@ -119,9 +121,11 @@ class IdentityBanner extends ConsumerWidget {
             Expanded(
               child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
             ),
-            TextButton(
-              onPressed: () => confirmIdentity(context, ref),
-              child: const Text(SellStrings.identityBannerAction),
+            Springy(
+              child: TextButton(
+                onPressed: () => confirmIdentity(context, ref),
+                child: const Text(SellStrings.identityBannerAction),
+              ),
             ),
           ],
         ),
@@ -177,30 +181,35 @@ class _SellShellState extends ConsumerState<SellShell> {
           selectedIndex: index,
           onDestinationSelected: (i) => setState(() => _index = i),
           destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined),
-              selectedIcon: Icon(Icons.receipt_long),
+            popDestination(
+              chosen: index == 0,
+              outlined: Icons.receipt_long_outlined,
+              filled: Icons.receipt_long,
               label: SellStrings.tabOrders,
             ),
-            const NavigationDestination(
-              icon: Icon(Icons.chat_bubble_outline),
-              selectedIcon: Icon(Icons.chat_bubble),
+            popDestination(
+              chosen: index == 1,
+              outlined: Icons.chat_bubble_outline,
+              filled: Icons.chat_bubble,
               label: ChatStrings.chats,
             ),
-            const NavigationDestination(
-              icon: Icon(Icons.inventory_2_outlined),
-              selectedIcon: Icon(Icons.inventory_2),
+            popDestination(
+              chosen: index == 2,
+              outlined: Icons.inventory_2_outlined,
+              filled: Icons.inventory_2,
               label: SellStrings.tabProducts,
             ),
-            const NavigationDestination(
-              icon: Icon(Icons.storefront_outlined),
-              selectedIcon: Icon(Icons.storefront),
+            popDestination(
+              chosen: index == 3,
+              outlined: Icons.storefront_outlined,
+              filled: Icons.storefront,
               label: SellStrings.tabStore,
             ),
             if (team)
-              const NavigationDestination(
-                icon: Icon(Icons.group_outlined),
-                selectedIcon: Icon(Icons.group),
+              popDestination(
+                chosen: index == 4,
+                outlined: Icons.group_outlined,
+                filled: Icons.group,
                 label: SellStrings.tabTeam,
               ),
           ],

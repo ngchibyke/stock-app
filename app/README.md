@@ -29,7 +29,7 @@ What a first run on a device should check:
 ## Selling
 
 The selling area (`lib/features/sell/`, design `docs/superpowers/specs/2026-11-26-07e2-selling-app-design.md`)
-starts from Account: **Sell on Abuja Market** for someone with no seller side, **My stores** for a
+starts from Account: **Sell on Stallway** for someone with no seller side, **My stores** for a
 seller or team member. Nothing in it has been run on a device. What a device run should check:
 
 - the guided camera on a real phone: permission prompt wording, the square frame against the real

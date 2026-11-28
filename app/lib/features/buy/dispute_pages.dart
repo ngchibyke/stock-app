@@ -16,6 +16,8 @@ import 'buy_models.dart';
 import 'buy_repository.dart';
 import 'buy_strings.dart';
 import 'checkout_page.dart' show ErrorLine;
+import '../../core/ui/springy.dart';
+import '../../core/ui/spring_dialog.dart';
 
 /// The most photos a report or a review takes (the server's limit).
 const int maxEvidencePhotos = 5;
@@ -201,22 +203,26 @@ class _DisputeStatusPageState extends ConsumerState<DisputeStatusPage> {
   String? _error;
 
   Future<void> _withdraw() async {
-    final sure = await showDialog<bool>(
+    final sure = await showSpringDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text(BuyStrings.withdraw),
         content: const Text(BuyStrings.withdrawBody),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text(BuyStrings.keep),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, Tokens.minTap),
+          Springy(
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text(BuyStrings.keep),
             ),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text(BuyStrings.confirm),
+          ),
+          Springy(
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, Tokens.minTap),
+              ),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text(BuyStrings.confirm),
+            ),
           ),
         ],
       ),
@@ -285,9 +291,11 @@ class _DisputeStatusPageState extends ConsumerState<DisputeStatusPage> {
               ],
               if (x.awaitingSeller) ...[
                 const SizedBox(height: Tokens.s5),
-                OutlinedButton(
-                  onPressed: _busy ? null : _withdraw,
-                  child: const Text(BuyStrings.withdraw),
+                Springy(
+                  child: OutlinedButton(
+                    onPressed: _busy ? null : _withdraw,
+                    child: const Text(BuyStrings.withdraw),
+                  ),
                 ),
               ],
             ],

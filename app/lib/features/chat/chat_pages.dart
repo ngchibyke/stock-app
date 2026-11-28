@@ -15,6 +15,7 @@ import 'chat_controller.dart';
 import 'chat_models.dart';
 import 'chat_repository.dart';
 import 'chat_strings.dart';
+import '../../core/ui/springy.dart';
 
 /// The server's cap on one message.
 const int maxChatChars = 1000;
@@ -325,14 +326,16 @@ class _ConversationPageState extends ConsumerState<ConversationPage>
                     children: [
                       Text(blocked, style: theme.textTheme.bodyMedium),
                       if (needsIdentity)
-                        TextButton(
-                          onPressed: () async {
-                            await confirmIdentity(context, ref);
-                            if (mounted) {
-                              ref.invalidate(conversationProvider(_id));
-                            }
-                          },
-                          child: const Text(SellStrings.identityBannerAction),
+                        Springy(
+                          child: TextButton(
+                            onPressed: () async {
+                              await confirmIdentity(context, ref);
+                              if (mounted) {
+                                ref.invalidate(conversationProvider(_id));
+                              }
+                            },
+                            child: const Text(SellStrings.identityBannerAction),
+                          ),
                         ),
                     ],
                   ),
@@ -537,26 +540,32 @@ class _LocalBubble extends StatelessWidget {
                       Wrap(
                         spacing: Tokens.s2,
                         children: [
-                          FilledButton(
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, Tokens.minTap),
+                          Springy(
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, Tokens.minTap),
+                              ),
+                              onPressed: onUseSuggestion,
+                              child: const Text(ChatStrings.sendInstead),
                             ),
-                            onPressed: onUseSuggestion,
-                            child: const Text(ChatStrings.sendInstead),
                           ),
                           if (local.text.isNotEmpty)
-                            TextButton(
-                              onPressed: onEdit,
-                              child: const Text(ChatStrings.edit),
+                            Springy(
+                              child: TextButton(
+                                onPressed: onEdit,
+                                child: const Text(ChatStrings.edit),
+                              ),
                             ),
                         ],
                       ),
                     ],
                     if (local.status == LocalStatus.blocked &&
                         local.text.isNotEmpty)
-                      TextButton(
-                        onPressed: onEdit,
-                        child: const Text(ChatStrings.edit),
+                      Springy(
+                        child: TextButton(
+                          onPressed: onEdit,
+                          child: const Text(ChatStrings.edit),
+                        ),
                       ),
                   ],
                 ),
@@ -670,44 +679,52 @@ class _ConversationListState extends ConsumerState<ConversationList> {
                       if (i == _items.length) {
                         return Padding(
                           padding: const EdgeInsets.all(Tokens.s4),
-                          child: OutlinedButton(
-                            onPressed: _more ? null : () => _load(),
-                            child: const Text(ChatStrings.loadMore),
+                          child: Springy(
+                            child: OutlinedButton(
+                              onPressed: _more ? null : () => _load(),
+                              child: const Text(ChatStrings.loadMore),
+                            ),
                           ),
                         );
                       }
                       final c = _items[i];
-                      return ListTile(
-                        minTileHeight: Tokens.minTap + 8,
-                        leading: c.unread > 0
-                            ? Icon(Icons.circle, size: 10, color: tokens.accent)
-                            : const SizedBox(width: 10),
-                        title: Text(
-                          c.with_,
-                          style: c.unread > 0
-                              ? theme.textTheme.titleSmall
-                              : null,
+                      return Springy(
+                        child: ListTile(
+                          minTileHeight: Tokens.minTap + 8,
+                          leading: c.unread > 0
+                              ? Icon(
+                                  Icons.circle,
+                                  size: 10,
+                                  color: tokens.accent,
+                                )
+                              : const SizedBox(width: 10),
+                          title: Text(
+                            c.with_,
+                            style: c.unread > 0
+                                ? theme.textTheme.titleSmall
+                                : null,
+                          ),
+                          subtitle: Text(
+                            [
+                              c.aboutOrder
+                                  ? ChatStrings.aboutOrder
+                                  : ChatStrings.aboutProduct,
+                              if (c.branchName != null)
+                                ChatStrings.atBranch(c.branchName!),
+                            ].join('  ·  '),
+                          ),
+                          trailing: Text(
+                            _clock(c.lastMessageAt),
+                            style: theme.textTheme.labelSmall,
+                          ),
+                          onTap: () async {
+                            await _push<void>(
+                              context,
+                              ConversationPage(conversation: c),
+                            );
+                            unawaited(_load(reset: true));
+                          },
                         ),
-                        subtitle: Text(
-                          [
-                            c.aboutOrder
-                                ? ChatStrings.aboutOrder
-                                : ChatStrings.aboutProduct,
-                            if (c.branchName != null)
-                              ChatStrings.atBranch(c.branchName!),
-                          ].join('  ·  '),
-                        ),
-                        trailing: Text(
-                          _clock(c.lastMessageAt),
-                          style: theme.textTheme.labelSmall,
-                        ),
-                        onTap: () async {
-                          await _push<void>(
-                            context,
-                            ConversationPage(conversation: c),
-                          );
-                          unawaited(_load(reset: true));
-                        },
                       );
                     },
                   ),

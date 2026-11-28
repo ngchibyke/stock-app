@@ -45,6 +45,16 @@ void main() {
     expect(answers, [true]);
   });
 
+  testWidgets('it_leaves_as_quickly_as_a_stock_popup', (tester) async {
+    await _open(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Yes'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 160));
+    await tester.pump();
+    expect(find.text('Sure?'), findsNothing);
+  });
+
   testWidgets('tapping_outside_closes_it', (tester) async {
     final answers = await _open(tester);
     await tester.pumpAndSettle();

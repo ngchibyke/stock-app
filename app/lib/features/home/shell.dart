@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/strings.dart';
 import '../../core/theme/tokens.dart';
-import '../../core/ui/pop_chip.dart';
+import '../../core/ui/pop_destination.dart';
 
 /// The signed-in frame: the page of the open tab and a bottom navigation with
 /// Market and Account. Each tab keeps its own state (scroll position, pages
@@ -12,23 +12,6 @@ class Shell extends StatelessWidget {
   const Shell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
-
-  /// One tab. Both of the bar's icon slots get the same kind of widget, so its
-  /// state lives on when they swap and the chosen icon can bounce.
-  NavigationDestination _tab(
-    int index,
-    IconData outlined,
-    IconData filled,
-    String label,
-  ) {
-    final chosen = navigationShell.currentIndex == index;
-    final icon = PopChip(
-      selected: chosen,
-      strength: 0.25,
-      child: Icon(chosen ? filled : outlined),
-    );
-    return NavigationDestination(icon: icon, selectedIcon: icon, label: label);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -73,13 +56,18 @@ class Shell extends StatelessWidget {
             initialLocation: index == navigationShell.currentIndex,
           ),
           destinations: [
-            _tab(
-              0,
-              Icons.storefront_outlined,
-              Icons.storefront,
-              Strings.tabMarket,
+            popDestination(
+              chosen: navigationShell.currentIndex == 0,
+              outlined: Icons.storefront_outlined,
+              filled: Icons.storefront,
+              label: Strings.tabMarket,
             ),
-            _tab(1, Icons.person_outline, Icons.person, Strings.tabAccount),
+            popDestination(
+              chosen: navigationShell.currentIndex == 1,
+              outlined: Icons.person_outline,
+              filled: Icons.person,
+              label: Strings.tabAccount,
+            ),
           ],
         ),
       ),
