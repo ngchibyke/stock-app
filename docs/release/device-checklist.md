@@ -29,6 +29,9 @@ One ordered list, merged from the app README's separate checklists, to run on re
 
 ## 4. Selling
 - [ ] Become a seller with an access code; the identity check (fake provider: `--dart-define=IDENTITY_FAKE=true`).
+- [ ] The identity check against the Smile ID **sandbox** (server `IDENTITY_PROVIDER=smile_id`, no `IDENTITY_FAKE`), on Android and iPhone: the camera permission is asked and a refusal can be recovered from; the instructions, selfie, preview and sending screens look right (they are Smile ID's, on top of our app); back and close leave cleanly; the result arrives and the waiting screen changes.
+- [ ] During that run: no screenshot or recent-apps preview of the selfie screens (Android); with location already allowed for the app, the job in the Smile ID portal carries no location; no selfie file is left in the app's storage after success, cancel and failure; no request goes to Sentry.
+- [ ] The same check on a release build (code shrinking can break the SDK only there).
 - [ ] The guided camera: the permission wording, the square frame, tap to focus, flash, a denied permission falling back to the gallery.
 - [ ] A photo of about 4000 px is cut, shrunk and uploaded in a few seconds without the screen freezing.
 - [ ] The NIN field: numeric keyboard, no suggestions, cleared when the app goes to the background.

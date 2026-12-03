@@ -4,7 +4,7 @@ Written 2026-11-26, when the roadmap's build parts (7a to 9) were done. **This i
 
 ## Read this first: two things block a production server
 
-1. **The identity provider is Smile ID, built but not yet tried against a real account.** The server adapter exists (`server/src/identity/smile.rs`, `IDENTITY_PROVIDER=smile_id`) and is tested against a mock. The app's selfie step still has no SDK plugged in (`UnavailableSelfieCapture`), so no seller can be verified in the app yet. See "Setting up Smile ID" below for what to do and what is unconfirmed.
+1. **The identity provider is Smile ID, built but not yet tried against a real account.** The server adapter exists (`server/src/identity/smile.rs`, `IDENTITY_PROVIDER=smile_id`) and is tested against a mock. The app's selfie step uses Smile ID's SDK (`smile_selfie_capture.dart`) but has not run against a sandbox account or on a phone. See "Setting up Smile ID" below for what to do and what is unconfirmed.
 2. **Seven things the production server will not start without:** a payment provider (**Paystack**, or Mono), a tone-check key (Anthropic), push (Firebase), photo storage (S3-compatible), an SMS sender (Termii), the identity provider above, and `NIN_INDEX_KEY`. Each has an `.env.example` entry.
 
 So "live testing" has two levels. **Level 1** is a closed test on a staging server with the fake providers (`APP_ENV=development`): near-zero provider cost, no real money, good for phones and testers. **Level 2** is real: real SMS, real payments, real identity checks, real stores. Everything below says which level needs it.
@@ -105,7 +105,7 @@ These are placeholders from the build, not decisions: **platform cut 5%**, **col
 
 ### Stubs: not placeholders, things that do not exist yet
 
-- **The app's Smile ID SDK step** (`usesmileid` Flutter package) and a real-sandbox run of the adapter (see "Setting up Smile ID").
+- **A sandbox run of the Smile ID adapter and the app's selfie step on a phone** (see "Setting up Smile ID").
 - **The NIPOST postcode check:** `ManualPostcode` accepts what people type until NIPOST publishes a usable source.
 - **The provider's daily statement** for reconciliation: `statements` is `None` until a provider's statement endpoint is confirmed. **Paystack refund webhooks** are not handled either (a refund stays "processing" until the owner marks it, as with Mono).
 - **Firebase files and the Android Google services Gradle plugin:** push is off until they are added (`docs/release/release-howto.md`).
@@ -143,7 +143,7 @@ The server supports Paystack as of 2026-11-27 (the plan is `docs/superpowers/pla
 
 1. Decide the name and the ids; replace the logo.
 2. Stand up staging (server, database, domain, https, Paystack test keys, Firebase); run the device checklist on your Android phone and an iPhone.
-3. Open a Smile ID account, get NIMC `enterprise_id` registered in its dashboard, run the sandbox, then build the app's SDK step.
+3. Open a Smile ID account, get NIMC `enterprise_id` registered in its dashboard, then run the sandbox from a phone.
 4. Lawyer, DPO and accountant reviews, in parallel, from the start: they take the longest.
 5. Open the Play and Apple accounts and the Paystack, Termii and Shipbubble live accounts; register the SMS sender ID early.
 6. Replace the art; publish it; verify it.
@@ -167,6 +167,7 @@ Built from Smile ID's public v3 documentation (docs.usesmileid.com, read 2026-11
 - Biometric KYC lists `user_details` with an email or phone as required. We send the name only.
 - `NIN_V2` against `NIN_SLIP`, and virtual NINs (`V_NIN`, 16 characters), which the app does not accept yet.
 - The status endpoint needs a job id only the webhook carries, so the poll backup cannot ask for a result. A missed webhook means the attempt times out and the seller tries again.
-- Whether the SDK needs the NIN passed on the phone as well as in the token. If it does, the app keeps it in memory only for the capture.
+- Whether the token Smile ID returns carries our `id_number`, name and consent in its `payload` claim. SDK 12.4.1 reads that claim, and when it is there the phone sends none of them, which is what the app relies on: it never passes the NIN to the SDK. If the claim is missing, the SDK refuses to start and the seller sees "The selfie could not be taken" (a debug build prints `BUILDER_VALIDATION_ERROR`). Fix the token request on the server; do not hand the NIN to the SDK without a new data-protection decision.
+- A session token that expires before the selfie is sent: the app does not refresh it, so the seller must wait for the attempt to time out and start again.
 
-**Still to build:** the app step. Add the `usesmileid` package (needs Flutter 3.44, Dart 3.12), implement `SelfieCapture` with `UseSmileIDBuilder` using the `sdk` block the start call now returns (`partner_id`, `id_type`, `country`, `sandbox`) and the session token, and test it on a device with the sandbox.
+**The app step (built, not yet run on a phone):** `app/lib/features/sell/identity/smile_selfie_capture.dart` runs `usesmileid` 12.4.1 with ML Kit (Android) and Apple Vision (iOS), using the `sdk` block and session token from the start call. Test it on a phone with the sandbox (`docs/release/device-checklist.md`). What the SDK collects, what the app switches off and what the DPO has to decide: `docs/release/smile-id-data-protection.md`.

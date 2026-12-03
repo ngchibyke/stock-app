@@ -71,7 +71,9 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>The camera is used to take photos of the products you sell.</string>
+	<string>The camera is used to take photos of the products you sell, and a selfie to confirm who you are when you become a seller.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Phone movement is read while you take your identity selfie, to check that a real person is there.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose photos of your products from your library.</string>
 	<key>UIBackgroundModes</key>

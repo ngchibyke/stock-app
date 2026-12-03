@@ -15,7 +15,7 @@ Both stores ask for a way to use the whole app without real money and without wa
 
 ## Notes to paste into the review form (edit)
 
-> `{{APP_NAME}}` is a marketplace for shops in Abuja, Nigeria. Sign in with the demo buyer account above to browse the market, add to cart and check out (the payment page is a provider sandbox, no real money). Use the demo seller account to see the selling area. Account deletion and data export are under Account, Privacy and data. The app is for adults. Location is read only on the phone, to say whether we deliver there, and is never sent. The camera is used only to take product photos.
+> `{{APP_NAME}}` is a marketplace for shops in Abuja, Nigeria. Sign in with the demo buyer account above to browse the market, add to cart and check out (the payment page is a provider sandbox, no real money). Use the demo seller account to see the selling area. Account deletion and data export are under Account, Privacy and data. The app is for adults. Location is read only on the phone, to say whether we deliver there, and is never sent. The camera is used to take product photos and, for sellers, an identity selfie that goes to our identity partner, Smile ID.
 
 ## Age rating
 

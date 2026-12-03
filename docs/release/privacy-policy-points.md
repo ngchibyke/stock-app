@@ -10,7 +10,7 @@
 - Delivery: saved addresses (name, phone, address line, landmark, area, postcode).
 - Orders, payments (through a payment provider; we never see card details), disputes and reviews.
 - Messages between buyer and seller, and the photos people upload.
-- Sellers: store details, a payout account, and an identity check (NIN and a selfie, through an identity provider; we keep only a keyed fingerprint of the NIN, the verified name and the year of birth).
+- Sellers: store details, a payout account, and an identity check (NIN and a selfie, through Smile ID; we keep only a keyed fingerprint of the NIN, the verified name and the year of birth). The selfie, with extra frames to check a real person is there, goes from the phone straight to Smile ID, and so do details about the phone for fraud checks: see `smile-id-data-protection.md`.
 - A push token, to send notices.
 - Approximate location is read on the phone to say whether we deliver there, and is not sent to us.
 - We do not use advertising or analytics, and we do not sell data.

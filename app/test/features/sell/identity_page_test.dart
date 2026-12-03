@@ -24,8 +24,11 @@ class _Selfie implements SelfieCapture {
   final List<String> tokens = [];
 
   @override
-  Future<SelfieResult> capture(String sessionToken) async {
-    tokens.add(sessionToken);
+  Future<SelfieResult> capture(
+    BuildContext context,
+    IdentityStart start,
+  ) async {
+    tokens.add(start.sessionToken);
     return result;
   }
 }
@@ -233,11 +236,14 @@ void main() {
     expect(find.text(SellStrings.noticeHeading), findsOneWidget);
   });
 
-  test('the_development_fake_completes_and_the_default_cannot', () async {
-    expect(await const FakeSelfieCapture().capture('t'), SelfieResult.done);
+  testWidgets('the_development_fake_completes_at_once', (tester) async {
+    await tester.pumpWidget(const SizedBox());
     expect(
-      await const UnavailableSelfieCapture().capture('t'),
-      SelfieResult.failed,
+      await const FakeSelfieCapture().capture(
+        tester.element(find.byType(SizedBox)),
+        const IdentityStart(attemptId: 'a', sessionToken: 't'),
+      ),
+      SelfieResult.done,
     );
   });
 }
