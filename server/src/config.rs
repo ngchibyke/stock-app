@@ -112,6 +112,10 @@ fn redirect_url(raw: Option<String>, dev: bool) -> Result<String> {
     Ok(url)
 }
 
+/// `PAYSTACK_PAYER_EMAIL_DOMAIN` default outside production. A reserved domain, so nobody
+/// receives the mail; Paystack accepts it, and refuses `.invalid` addresses.
+const DEV_PAYER_EMAIL_DOMAIN: &str = "example.com";
+
 /// Mono's settings, read only when `MONO_SECRET_KEY` is set. Live mode is
 /// `APP_ENV=production`. Startup refuses to run when:
 /// - `MONO_WEBHOOK_SECRET` is missing;
@@ -159,7 +163,7 @@ fn paystack_config(
     let payer_email_domain = match get("PAYSTACK_PAYER_EMAIL_DOMAIN") {
         Some(d) => d.to_ascii_lowercase(),
         None if live => bail!("PAYSTACK_PAYER_EMAIL_DOMAIN is required in production"),
-        None => "payer.invalid".to_string(),
+        None => DEV_PAYER_EMAIL_DOMAIN.to_string(),
     };
     let domain_ok = payer_email_domain.contains('.')
         && payer_email_domain.len() <= 100
@@ -1137,7 +1141,9 @@ mod tests {
             .paystack
             .unwrap();
         assert!(!p.live);
-        assert_eq!(p.payer_email_domain, "payer.invalid");
+        // Paystack refuses `.invalid` addresses ("email must be a valid email"), so the
+        // default is a reserved domain it accepts and nobody receives mail at.
+        assert_eq!(p.payer_email_domain, "example.com");
         // Production needs the payer email domain.
         let err = load(&without(PAYSTACK_LIVE, "PAYSTACK_PAYER_EMAIL_DOMAIN"))
             .unwrap_err()
