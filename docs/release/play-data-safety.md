@@ -33,8 +33,8 @@
 | Approximate location | No | | | read on the phone to say whether we deliver there, and not sent |
 | Precise location | No | | | |
 | Search history | Yes | Search the market | | queries sent to our server |
-| Device or other IDs | Yes | Push notices | Google (Firebase) | the push token |
-| App interactions, crash logs, diagnostics | No | | | no analytics or crash SDK today |
+| Device or other IDs | Yes | Push notices; fraud checks on a seller's identity selfie | Google (Firebase); Smile ID | the push token; device identifiers and device details sent by Smile ID's SDK (see `smile-id-data-protection.md`) |
+| App interactions, crash logs, diagnostics | No | | | no analytics; the Sentry library inside Smile ID's SDK is switched off. Legal to confirm whether the SDK's capture timings count as diagnostics |
 | Contacts, calendar, health, files | No | | | |
 
 ## Security practices to state

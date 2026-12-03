@@ -144,9 +144,7 @@ class _IdentityPageState extends ConsumerState<IdentityPage>
     final started = _started;
     if (started == null) return;
     final result = await run(() async {
-      final r = await ref
-          .read(selfieCaptureProvider)
-          .capture(started.sessionToken);
+      final r = await ref.read(selfieCaptureProvider).capture(context, started);
       if (r == SelfieResult.cancelled) {
         throw _SelfieNote(SellStrings.selfieCancelled);
       }
