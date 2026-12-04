@@ -164,6 +164,7 @@ impl TestApp {
             identity: Some(identity.clone()),
             nin_key: Some(Arc::new(TEST_NIN_KEY)),
             partner,
+            address_limits: Arc::new(server::address_limit::AddressLimiter::new(0)),
         };
         Self {
             router: build_app(state.clone()),
@@ -235,7 +236,9 @@ impl TestApp {
         let addr = listener.local_addr().expect("local addr");
         let router = self.router.clone();
         tokio::spawn(async move {
-            axum::serve(listener, router).await.expect("serve");
+            axum::serve(listener, server::address_limit::service(router))
+                .await
+                .expect("serve");
         });
         addr
     }

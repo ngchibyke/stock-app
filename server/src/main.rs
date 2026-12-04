@@ -95,6 +95,7 @@ async fn main() -> anyhow::Result<()> {
             &config.app_env,
             config.identity_provider.is_some() && config.nin_index_key.is_some(),
         )?;
+        require_proxy_count(&config.app_env, config.trusted_proxy_hops.is_some())?;
     }
     // Before connecting: a broken layout is a deploy mistake, so name it and stop.
     let market = Arc::new(Layout::load(&config.market_layout_dir).with_context(|| {
@@ -237,6 +238,9 @@ async fn main() -> anyhow::Result<()> {
         identity,
         nin_key: config.nin_index_key.map(Arc::new),
         partner: Arc::new(partner),
+        address_limits: Arc::new(server::address_limit::AddressLimiter::new(
+            config.trusted_proxy_hops.unwrap_or(0),
+        )),
     };
 
     if matches!(command, Command::Serve) {
@@ -263,13 +267,14 @@ async fn serve(state: AppState, config: &Config) -> anyhow::Result<()> {
     let (signalled_tx, signalled_rx) = tokio::sync::oneshot::channel::<()>();
     let cancel_jobs = stop_jobs.clone();
     let chat_hub = state.chat_hub.clone();
-    let server = axum::serve(listener, build_app(state)).with_graceful_shutdown(async move {
-        shutdown_signal().await;
-        tracing::info!("shutdown signal received, draining connections");
-        cancel_jobs.cancel();
-        chat_hub.stop();
-        let _ = signalled_tx.send(());
-    });
+    let server = axum::serve(listener, server::address_limit::service(build_app(state)))
+        .with_graceful_shutdown(async move {
+            shutdown_signal().await;
+            tracing::info!("shutdown signal received, draining connections");
+            cancel_jobs.cancel();
+            chat_hub.stop();
+            let _ = signalled_tx.send(());
+        });
     // Idle keep-alive connections can stall the drain forever, so bound it once the signal fires.
     let served = tokio::select! {
         res = server => res,
@@ -334,6 +339,17 @@ fn require_payment_provider(app_env: &str, configured: bool) -> anyhow::Result<(
     if app_env == "production" && !configured {
         bail!(
             "APP_ENV is production but no payment provider is configured (set MONO_SECRET_KEY or PAYSTACK_SECRET_KEY)"
+        );
+    }
+    Ok(())
+}
+
+/// Production refuses to start until the number of proxies in front of it is stated: a wrong
+/// guess would count every caller as one, or believe an address anyone can write.
+fn require_proxy_count(app_env: &str, stated: bool) -> anyhow::Result<()> {
+    if app_env == "production" && !stated {
+        bail!(
+            "APP_ENV is production but TRUSTED_PROXY_HOPS is not set (the number of reverse proxies in front of the server, 0 for none)"
         );
     }
     Ok(())
@@ -453,6 +469,14 @@ mod tests {
             panic!("expected create-owner")
         };
         assert_eq!(rest, args(&["--phone", "080", "--name", "N"]));
+    }
+
+    #[test]
+    fn production_requires_the_proxy_count_to_be_stated() {
+        let err = require_proxy_count("production", false).unwrap_err();
+        assert!(err.to_string().contains("TRUSTED_PROXY_HOPS"), "{err}");
+        assert!(require_proxy_count("production", true).is_ok());
+        assert!(require_proxy_count("development", false).is_ok());
     }
 
     #[test]
