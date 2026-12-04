@@ -41,3 +41,8 @@ The app's server host serves, besides the API, three public pages that need no s
 ## Logs
 
 The server's logs carry no names, phones, addresses, message text, OTP codes (outside development), tokens or keys, by rule, and tests check the main ones. Do not add request-body logging at the proxy. Keep access logs short-lived and restricted.
+
+## Limits per network address
+
+Sign-up (20 an hour), sign-in (30 in 10 minutes), password-reset requests (20 an hour) and code tries (30 in 10 minutes) are limited per address (a /64 for IPv6); over the limit the answer is 429 `too_many_attempts`. The numbers are in `server/src/limits.rs`. Set `TRUSTED_PROXY_HOPS` to the number of proxies in front of the API, and have the proxy append the caller to `X-Forwarded-For`. If many people are refused at once, check that setting first. The counts live in memory: a restart clears them, and each server process counts on its own. The address is never written to a log or the database (for the privacy notice and DPO: it is used briefly, to stop abuse).
+

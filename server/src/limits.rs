@@ -31,6 +31,18 @@ pub const MAX_DISPUTE_CHARS: usize = 2000;
 /// Most photos on one dispute statement.
 pub const MAX_DISPUTE_PHOTOS: usize = 5;
 
+// ---- Per network address, on routes that need no sign-in (`address_limit`) ----
+// Each is (calls, seconds). Generous on purpose: Nigerian mobile networks put many
+// people behind one address.
+
+pub const SIGN_INS_PER_ADDRESS: (u32, u64) = (30, 600);
+pub const SIGN_UPS_PER_ADDRESS: (u32, u64) = (20, 3600);
+pub const RESETS_PER_ADDRESS: (u32, u64) = (20, 3600);
+/// Tries at a sign-up or password-reset code.
+pub const CODE_TRIES_PER_ADDRESS: (u32, u64) = (30, 600);
+/// Most (rule, address) windows kept in memory.
+pub const MAX_ADDRESSES_REMEMBERED: usize = 50_000;
+
 // ---- Photo uploads (plan 7a) ----
 
 /// Largest raw upload, in bytes.

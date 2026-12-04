@@ -54,6 +54,9 @@ pub struct Config {
     pub identity_provider: Option<String>,
     /// Smile ID settings (`SMILE_ID_*`); present when `IDENTITY_PROVIDER=smile_id`.
     pub smile_id: Option<crate::identity::smile::SmileConfig>,
+    /// Reverse proxies in front of the server (`TRUSTED_PROXY_HOPS`), for the per-address
+    /// limits. Production refuses to serve until it is stated, 0 included.
+    pub trusted_proxy_hops: Option<usize>,
     /// Key of the NIN fingerprint (`NIN_INDEX_KEY`). Never rotate it: every verified
     /// seller would have to verify again.
     pub nin_index_key: Option<[u8; 32]>,
@@ -85,6 +88,17 @@ fn key_from_b64(name: &str, raw: &str) -> Result<[u8; 32]> {
         .with_context(|| format!("{name} must be base64"))?;
     <[u8; 32]>::try_from(bytes.as_slice())
         .map_err(|_| anyhow::anyhow!("{name} must decode to exactly 32 bytes"))
+}
+
+/// `TRUSTED_PROXY_HOPS`: how many proxies add to `X-Forwarded-For`, 0 to 5, or unset.
+fn proxy_hops(raw: Option<String>) -> Result<Option<usize>> {
+    match raw.map(|v| v.trim().to_string()).filter(|v| !v.is_empty()) {
+        None => Ok(None),
+        Some(v) => match v.parse::<usize>() {
+            Ok(n) if n <= 5 => Ok(Some(n)),
+            _ => bail!("TRUSTED_PROXY_HOPS must be a number from 0 to 5"),
+        },
+    }
 }
 
 /// Environments in which OTP codes may be echoed to stdout.
@@ -629,7 +643,9 @@ impl Config {
         let (identity_provider, nin_index_key) =
             identity_config(&var, app_env == "production", &[field_key, index_key])?;
         let smile_id = smile_config(&var, identity_provider.as_deref(), app_env == "production")?;
+        let trusted_proxy_hops = proxy_hops(var("TRUSTED_PROXY_HOPS"))?;
         Ok(Self {
+            trusted_proxy_hops,
             identity_provider,
             smile_id,
             nin_index_key,
@@ -767,6 +783,22 @@ mod tests {
         // The key never shows in Debug.
         let dbg = format!("{:?}", load(&[("NIN_INDEX_KEY", KEY_C)]).unwrap());
         assert!(!dbg.to_lowercase().contains("nin_index"), "{dbg}");
+    }
+
+    #[test]
+    fn the_proxy_count_is_a_small_number_or_unset() {
+        assert_eq!(load(&[]).unwrap().trusted_proxy_hops, None);
+        for (raw, hops) in [("0", 0), (" 1 ", 1), ("5", 5)] {
+            let cfg = load(&[("TRUSTED_PROXY_HOPS", raw)]).unwrap();
+            assert_eq!(cfg.trusted_proxy_hops, Some(hops), "{raw}");
+        }
+        for bad in ["-1", "6", "yes", "1.5"] {
+            let err = load(&[("TRUSTED_PROXY_HOPS", bad)]).unwrap_err();
+            assert!(
+                err.to_string().contains("TRUSTED_PROXY_HOPS"),
+                "{bad}: {err}"
+            );
+        }
     }
 
     #[test]

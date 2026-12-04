@@ -1,4 +1,5 @@
 pub mod access_codes;
+pub mod address_limit;
 pub mod admin;
 pub mod app_config;
 pub mod art;
@@ -87,6 +88,8 @@ pub struct AppState {
     pub nin_key: Option<Arc<[u8; 32]>>,
     /// The partner-services seam: one gateway that is safe with no partner at all.
     pub partner: Arc<partners::PartnerGateway>,
+    /// Per network address limits on the routes that need no sign-in.
+    pub address_limits: Arc<address_limit::AddressLimiter>,
 }
 
 async fn health() -> Json<Value> {
@@ -163,6 +166,10 @@ pub fn build_app(state: AppState) -> Router {
         // Must follow every route: it applies to the method routers registered so far.
         .method_not_allowed_fallback(method_not_allowed)
         .fallback(not_found)
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            address_limit::enforce,
+        ))
         .layer(trace)
         .with_state(state)
 }

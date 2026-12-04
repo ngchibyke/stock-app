@@ -87,6 +87,7 @@ So "live testing" has two levels. **Level 1** is a closed test on a staging serv
 | `APP_ENV` | `production` (and `OTP_DEV_ECHO=0`; the server refuses the echo outside development) |
 | `FIELD_KEY`, `INDEX_KEY`, `NIN_INDEX_KEY` | three different, random, 32-byte keys, kept in a secret store. **Losing `FIELD_KEY` makes encrypted data unreadable; back it up** |
 | `DATABASE_URL` | the production database |
+| `TRUSTED_PROXY_HOPS` | the number of reverse proxies in front of the API (1 for a single nginx or Caddy, 0 for none). Production refuses to start without it |
 | `PAYSTACK_SECRET_KEY` (an `sk_live_` key in production, `sk_test_` anywhere else), `PAYSTACK_PAYER_EMAIL_DOMAIN`, `PUBLIC_REDIRECT_URL` | from your Paystack account. The payer email domain is one you own (buyers have no email; Paystack needs one, so a synthetic address on that domain is sent, and no name). The server serves the redirect page itself: set `PUBLIC_REDIRECT_URL=https://<api host>/checkout/return`. The webhook is verified with the same secret key. `PAYSTACK_BASE_URL` is optional |
 | `MONO_*` | only if you also keep Mono; leave them empty for Paystack alone |
 | `SHIPBUBBLE_API_KEY`, `SHIPBUBBLE_CONTACT_EMAIL` | from Shipbubble |
