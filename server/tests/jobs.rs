@@ -17,7 +17,7 @@ use server::{
         run_due_jobs, run_loop_every,
     },
     orders::service::mark_picked_up,
-    payments::{PaymentStatus, PayoutState, ProviderError},
+    payments::{PaymentStatus, PayoutState, ProviderError, RefundState},
 };
 use sqlx::PgPool;
 use time::OffsetDateTime;
@@ -1806,6 +1806,7 @@ async fn job_runs_record_last_success(pool: PgPool) {
             "purge_invites",
             "purge_uploads",
             "refunds",
+            "refund_status",
             "retention",
             "reverify_checkouts",
             "ship_deadline",
@@ -2119,4 +2120,134 @@ async fn dispute_deadlines_job_advances_overdue_disputes(pool: PgPool) {
             .await
             .unwrap();
     assert_eq!(runs, 1);
+}
+
+// ---------------------------------------------------------------- refund status
+
+/// A paid order the owner refunded: the provider accepted it, an hour ago.
+async fn sent_refund(app: &TestApp) -> Fixture {
+    app.fake.set_refund_supported(true);
+    let f = paid_order(app).await;
+    let actor: Uuid = sqlx::query_scalar("SELECT buyer_id FROM orders WHERE id = $1")
+        .bind(f.order_id)
+        .fetch_one(&app.pool)
+        .await
+        .unwrap();
+    server::escrow::refund::owner_refund_order(&app.state, f.order_id, actor, "test")
+        .await
+        .unwrap();
+    assert_eq!(refund_row(app).await.0, "processing");
+    an_hour_passes(app).await;
+    f
+}
+
+async fn an_hour_passes(app: &TestApp) {
+    exec(
+        app,
+        "UPDATE refunds SET updated_at = updated_at - interval '1 hour', \
+         next_attempt_at = next_attempt_at - interval '1 hour'",
+    )
+    .await;
+}
+
+/// Status, who settled it, and the recorded problem.
+async fn refund_row(app: &TestApp) -> (String, Option<String>, Option<String>) {
+    sqlx::query_as("SELECT status::text, settled_by, last_error FROM refunds")
+        .fetch_one(&app.pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test]
+async fn a_refund_the_provider_finished_is_completed(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let f = sent_refund(&app).await;
+    app.fake.set_refund_state(RefundState::Completed);
+    assert_eq!(tick(&app).await.refunds_checked, 1);
+    assert_eq!(
+        refund_row(&app).await,
+        ("completed".into(), Some("provider".into()), None)
+    );
+    assert_eq!(order_status(&app, f.order_id).await, "refunded");
+    assert_eq!(
+        count(
+            &app,
+            "SELECT count(*) FROM audit_log WHERE action = 'refund.completed'"
+        )
+        .await,
+        1
+    );
+    an_hour_passes(&app).await;
+    tick(&app).await;
+    assert_eq!(
+        app.fake.calls("refund_status"),
+        1,
+        "a settled refund is left alone"
+    );
+}
+
+async fn goes_back_to_the_owner(pool: PgPool, state: RefundState, problem: &str) {
+    let app = TestApp::new(pool).await;
+    let f = sent_refund(&app).await;
+    app.fake.set_refund_state(state);
+    tick(&app).await;
+    assert_eq!(
+        refund_row(&app).await,
+        ("manual".into(), None, Some(problem.into()))
+    );
+    // The buyer has not been paid back, and the order says so.
+    assert_eq!(order_status(&app, f.order_id).await, "refund_pending");
+    // The owner can still finish it by hand.
+    let (refund_id, actor): (Uuid, Uuid) =
+        sqlx::query_as("SELECT r.id, o.buyer_id FROM refunds r JOIN orders o ON o.id = r.order_id")
+            .fetch_one(&app.pool)
+            .await
+            .unwrap();
+    server::admin::money::mark_refunded(&app.pool, actor, refund_id, "by hand", "BANK123")
+        .await
+        .unwrap();
+    assert_eq!(order_status(&app, f.order_id).await, "refunded");
+}
+
+#[sqlx::test]
+async fn a_refund_that_failed_at_the_provider_goes_back_to_the_owner(pool: PgPool) {
+    goes_back_to_the_owner(pool, RefundState::Failed, "failed at the provider").await;
+}
+
+#[sqlx::test]
+async fn a_refund_the_provider_is_stuck_on_goes_back_to_the_owner(pool: PgPool) {
+    goes_back_to_the_owner(
+        pool,
+        RefundState::NeedsAttention,
+        "the provider needs attention",
+    )
+    .await;
+}
+
+#[sqlx::test]
+async fn a_refund_still_on_its_way_is_asked_about_again_later(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let f = sent_refund(&app).await;
+    app.fake.set_refund_state(RefundState::Pending);
+    tick(&app).await;
+    tick(&app).await;
+    assert_eq!(app.fake.calls("refund_status"), 1, "not on every tick");
+    assert_eq!(refund_row(&app).await.0, "processing");
+    assert_eq!(order_status(&app, f.order_id).await, "refunded");
+    exec(
+        &app,
+        "UPDATE refunds SET next_attempt_at = now() - interval '1 second'",
+    )
+    .await;
+    tick(&app).await;
+    assert_eq!(app.fake.calls("refund_status"), 2);
+}
+
+#[sqlx::test]
+async fn a_provider_without_a_lookup_changes_nothing(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    sent_refund(&app).await;
+    let report = tick(&app).await;
+    assert_eq!(report.failed, 0);
+    assert_eq!(refund_row(&app).await.0, "processing");
 }

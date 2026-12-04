@@ -31,7 +31,8 @@ use sha2::Sha512;
 
 use super::{
     InitiatePayment, InitiatedPayment, PaymentProvider, PaymentStatus, PayoutHandle, PayoutRequest,
-    PayoutState, ProviderError, RefundHandle, RefundRequest, WebhookEvent, mono::Secret, secret_eq,
+    PayoutState, ProviderError, RefundHandle, RefundRequest, RefundState, WebhookEvent,
+    mono::Secret, secret_eq,
 };
 
 pub const PAYSTACK_NAME: &str = "paystack";
@@ -352,6 +353,43 @@ fn valid_email(e: &str) -> bool {
             .is_some_and(|(l, d)| !l.is_empty() && d.contains('.') && !d.contains('@'))
 }
 
+impl PaystackProvider {
+    /// Our earlier, not failed, attempt at this refund. Paystack lists refunds by the
+    /// transaction's number only (a reference filter answers an empty list), so that is
+    /// looked up first. Whenever we cannot look, the answer is `Unavailable`: creating
+    /// blind could refund the buyer twice.
+    async fn earlier_refund(&self, req: &RefundRequest) -> Result<Option<String>, ProviderError> {
+        const OP: &str = "refund_list";
+        let blind = || ProviderError::Unavailable(anyhow::anyhow!("paystack refunds not listed"));
+        let url = self.url(&["transaction", "verify", &req.payment_reference]);
+        let verified = self.call(OP, Call::Read, Method::GET, url, None).await?;
+        if !verified.status.is_success() {
+            return Err(blind());
+        }
+        let transaction =
+            id_at(data_of(OP, &verified).map_err(|_| blind())?, "id").ok_or_else(blind)?;
+        let mut url = self.url(&["refund"]);
+        url.query_pairs_mut()
+            .append_pair("transaction", &transaction)
+            .append_pair("perPage", "100");
+        let listed = self.call(OP, Call::Read, Method::GET, url, None).await?;
+        if !listed.status.is_success() {
+            return Err(blind());
+        }
+        let rows = data_of(OP, &listed)
+            .map_err(|_| blind())?
+            .as_array()
+            .ok_or_else(blind)?;
+        Ok(rows
+            .iter()
+            .find(|r| {
+                str_at(r, "merchant_note") == Some(req.reference.as_str())
+                    && !str_at(r, "status").is_some_and(|s| s.eq_ignore_ascii_case("failed"))
+            })
+            .and_then(|r| id_at(r, "id")))
+    }
+}
+
 #[async_trait]
 impl PaymentProvider for PaystackProvider {
     fn name(&self) -> &'static str {
@@ -602,32 +640,8 @@ impl PaymentProvider for PaystackProvider {
         }
         // Paystack has no idempotency key for refunds, so look for our own earlier attempt
         // first (its `merchant_note` is our refund reference) and reuse it.
-        let mut url = self.url(&["refund"]);
-        url.query_pairs_mut()
-            .append_pair("reference", &req.payment_reference)
-            .append_pair("perPage", "50");
-        let listed = self
-            .call("refund_list", Call::Read, Method::GET, url, None)
-            .await?;
-        if listed.status.is_success()
-            && let Some(rows) = listed
-                .body
-                .as_ref()
-                .and_then(|b| b.get("data"))
-                .and_then(Value::as_array)
-            && let Some(mine) = rows.iter().find(|r| {
-                str_at(r, "merchant_note") == Some(req.reference.as_str())
-                    && !str_at(r, "status").is_some_and(|s| s.eq_ignore_ascii_case("failed"))
-            })
-            && let Some(id) = id_at(mine, "id")
-        {
-            return Ok(RefundHandle {
-                provider_refund_id: id,
-            });
-        }
-        if !listed.status.is_success() && !listed.status.is_client_error() {
-            // We could not look, and a blind create might double-refund.
-            return Err(status_error("refund_list", Call::Read, &listed));
+        if let Some(provider_refund_id) = self.earlier_refund(&req).await? {
+            return Ok(RefundHandle { provider_refund_id });
         }
         let body = json!({
             "transaction": req.payment_reference,
@@ -652,6 +666,37 @@ impl PaymentProvider for PaystackProvider {
             .ok_or_else(|| unparseable(OP))?;
         Ok(RefundHandle {
             provider_refund_id: id,
+        })
+    }
+
+    async fn refund_status(
+        &self,
+        provider_refund_id: &str,
+        reference: &str,
+        payment_reference: &str,
+    ) -> Result<RefundState, ProviderError> {
+        const OP: &str = "refund_status";
+        let url = self.url(&["refund", provider_refund_id]);
+        let answer = self.call(OP, Call::Read, Method::GET, url, None).await?;
+        if !answer.status.is_success() {
+            return Err(status_error(OP, Call::Read, &answer));
+        }
+        let data = data_of(OP, &answer)?;
+        // Only an answer about our own refund of this payment, in our mode, counts.
+        let ours = str_at(data, "merchant_note") == Some(reference)
+            && str_at(data, "transaction_reference") == Some(payment_reference)
+            && str_at(data, "domain").is_none_or(|d| (d == "live") == self.cfg.live);
+        if !ours {
+            return Err(ProviderError::Inconclusive);
+        }
+        let status = str_at(data, "status")
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        Ok(match status.as_str() {
+            "processed" => RefundState::Completed,
+            "failed" => RefundState::Failed,
+            "needs-attention" => RefundState::NeedsAttention,
+            _ => RefundState::Pending,
         })
     }
 

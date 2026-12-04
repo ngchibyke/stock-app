@@ -44,7 +44,8 @@
 //! 7. `refunds`: `requested` refunds not under a send claim, past their
 //!    `next_attempt_at` -> [`send_refund`] with the same RF reference. After
 //!    [`MAX_REFUND_ATTEMPTS`] sends the refund goes to `manual` with an audit
-//!    row (the order stays `refund_pending`).
+//!    row (the order stays `refund_pending`). Then `refund_status`: `processing`
+//!    refunds are asked about every [`REFUND_STATUS_EVERY`] -> [`check_refund`].
 //! 8. `book_shipments`: `booking` rows past their lease go to `booking_unknown`
 //!    and are never reclaimed; ready courier orders with no shipment get one;
 //!    then `booking_pending` shipments due by `next_attempt_at`, for orders not
@@ -142,7 +143,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::{
-    refund::{begin_refund, send_refund},
+    refund::{begin_refund, check_refund, send_refund},
     release::{ReleaseReason, release_order, send_payout, settle_payout},
 };
 use crate::{
@@ -202,6 +203,7 @@ const SHIP_DEADLINE: &str = "ship_deadline";
 const AUTO_RELEASE: &str = "auto_release";
 const PAYOUTS: &str = "payouts";
 const REFUNDS: &str = "refunds";
+const REFUND_STATUS: &str = "refund_status";
 const BOOK_SHIPMENTS: &str = "book_shipments";
 const CANCEL_SHIPMENTS: &str = "cancel_shipments";
 const POLL_SHIPMENTS: &str = "poll_shipments";
@@ -227,6 +229,7 @@ pub struct JobReport {
     pub flagged: u32,
     pub payouts_processed: u32,
     pub refunds_retried: u32,
+    pub refunds_checked: u32,
     pub shipments_booked: u32,
     pub shipments_cancelled: u32,
     pub shipments_polled: u32,
@@ -270,7 +273,7 @@ pub async fn run_due_jobs_until(state: &AppState, cancel: &CancellationToken) ->
     {
         tracing::warn!(error = %e, "job push-backs not pruned");
     }
-    let jobs: [(&str, Job); 25] = [
+    let jobs: [(&str, Job); 26] = [
         (EXPIRE, Job::Expire),
         (REVERIFY, Job::Reverify),
         (SHIP_DEADLINE, Job::ShipDeadline),
@@ -278,6 +281,7 @@ pub async fn run_due_jobs_until(state: &AppState, cancel: &CancellationToken) ->
         ("backstop", Job::Backstop),
         (PAYOUTS, Job::Payouts),
         (REFUNDS, Job::Refunds),
+        (REFUND_STATUS, Job::RefundStatus),
         (BOOK_SHIPMENTS, Job::BookShipments),
         (CANCEL_SHIPMENTS, Job::CancelShipments),
         (POLL_SHIPMENTS, Job::PollShipments),
@@ -318,6 +322,7 @@ pub async fn run_due_jobs_until(state: &AppState, cancel: &CancellationToken) ->
             Job::Backstop => &mut report.flagged,
             Job::Payouts => &mut report.payouts_processed,
             Job::Refunds => &mut report.refunds_retried,
+            Job::RefundStatus => &mut report.refunds_checked,
             Job::BookShipments => &mut report.shipments_booked,
             Job::CancelShipments => &mut report.shipments_cancelled,
             Job::PollShipments => &mut report.shipments_polled,
@@ -360,6 +365,7 @@ pub async fn run_loop_every(state: AppState, cancel: CancellationToken, period: 
                 flagged = r.flagged,
                 payouts = r.payouts_processed,
                 refunds = r.refunds_retried,
+                refunds_checked = r.refunds_checked,
                 shipments_booked = r.shipments_booked,
                 shipments_cancelled = r.shipments_cancelled,
                 shipments_polled = r.shipments_polled,
@@ -418,6 +424,7 @@ enum Job {
     Backstop,
     Payouts,
     Refunds,
+    RefundStatus,
     BookShipments,
     CancelShipments,
     PollShipments,
@@ -448,6 +455,7 @@ impl Job {
             Job::Backstop => backstop(state).await,
             Job::Payouts => payouts(state, cancel).await,
             Job::Refunds => refunds(state, cancel).await,
+            Job::RefundStatus => refund_status(state, cancel).await,
             Job::BookShipments => book_shipments(state, cancel).await,
             Job::CancelShipments => cancel_shipments(state, cancel).await,
             Job::PollShipments => poll_shipments(state, cancel).await,
@@ -1043,6 +1051,42 @@ async fn refunds(state: &AppState, cancel: &CancellationToken) -> Result<Stats, 
         }
         let result = send_refund(state, id).await.map(|_| true);
         tally(state, &mut stats, REFUNDS, id, result).await;
+    }
+    Ok(stats)
+}
+
+/// Job `refund_status`: an accepted (`processing`) refund is asked about every few hours
+/// until the provider says how it ended ([`check_refund`]).
+///
+/// How long an accepted refund is left alone before the provider is first asked about it,
+/// and between later asks. Refunds take days, so there is no hurry.
+const REFUND_STATUS_GRACE: &str = "10 minutes";
+const REFUND_STATUS_EVERY: &str = "6 hours";
+
+async fn refund_status(state: &AppState, cancel: &CancellationToken) -> Result<Stats, AppError> {
+    let sql = format!(
+        "WITH due AS ( \
+             SELECT id FROM refunds \
+             WHERE status = 'processing' AND provider_refund_id IS NOT NULL \
+               AND updated_at <= now() - interval '{REFUND_STATUS_GRACE}' \
+               AND (next_attempt_at IS NULL OR next_attempt_at <= now()) \
+             ORDER BY COALESCE(next_attempt_at, created_at), id \
+             LIMIT $1 FOR UPDATE SKIP LOCKED) \
+         UPDATE refunds r SET next_attempt_at = now() + interval '{REFUND_STATUS_EVERY}' \
+         FROM due WHERE r.id = due.id RETURNING r.id"
+    );
+    let ids: Vec<Uuid> = sqlx::query_scalar(&sql)
+        .bind(PROVIDER_CALLS_PER_TICK)
+        .fetch_all(&state.db)
+        .await
+        .context("claim processing refunds")?;
+    let mut stats = Stats::default();
+    for id in ids {
+        if cancel.is_cancelled() {
+            break;
+        }
+        let result = check_refund(state, id).await;
+        tally(state, &mut stats, REFUND_STATUS, id, result).await;
     }
     Ok(stats)
 }

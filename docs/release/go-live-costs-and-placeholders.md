@@ -108,7 +108,7 @@ These are placeholders from the build, not decisions: **platform cut 5%**, **col
 
 - **A sandbox run of the Smile ID adapter and the app's selfie step on a phone** (see "Setting up Smile ID").
 - **The NIPOST postcode check:** `ManualPostcode` accepts what people type until NIPOST publishes a usable source.
-- **The provider's daily statement** for reconciliation: `statements` is `None` until a provider's statement endpoint is confirmed. **Paystack refund webhooks** are not handled either (a refund stays "processing" until the owner marks it, as with Mono).
+- **The provider's daily statement** for reconciliation: `statements` is `None` until a provider's statement endpoint is confirmed. **Paystack refund webhooks** are not handled: the server asks Paystack about each refund every 6 hours instead (a Mono refund still stays "processing" until the owner marks it).
 - **Firebase files and the Android Google services Gradle plugin:** push is off until they are added (`docs/release/release-howto.md`).
 - **Deep links and the app's link domain** (they need the final domain and name), and **key rotation** (today: change the setting and restart; the three data keys cannot be rotated in place).
 - **Crash reporting** (your choice, with a DPO look).
@@ -135,7 +135,7 @@ The server supports Paystack as of 2026-11-27 (the plan is `docs/superpowers/pla
 2. In the Paystack dashboard set the **webhook URL** to `https://<api host>/webhooks/paystack`. The server checks each call's `x-paystack-signature` against the secret key.
 3. In the server's dashboard Settings choose **`paystack_checkout`** as the payment method and **`paystack`** as the payout provider (the defaults are Mono's names, so this step is needed).
 4. In the Paystack dashboard **turn off the OTP requirement for transfers** made with the API, and enable transfers. Otherwise every payout waits at "otp" for a person to type a code. If your account requires the OTP, the server can finish a transfer with it, but nothing asks for it automatically.
-5. Run the sandbox smoke test: a test payment from the app (the page opens on `checkout.paystack.com`, the order turns paid), a refund, and a payout to a test bank account. **Confirm in the real answers the shapes the plan marks unconfirmed:** the transfer fee field, the refund listing, the bank-name lookup.
+5. Run the sandbox smoke test: a test payment from the app (the page opens on `checkout.paystack.com`, the order turns paid), a refund, and a payout to a test bank account. **Confirm in the real answers the shapes the plan marks unconfirmed:** the transfer fee field, the bank-name lookup, and what a refund answers once it is `processed`, `failed` or `needs-attention` (the refund listing and lookup were seen in test mode on 2026-12-04).
 6. For live: business verification, `sk_live_` key, fund the transfer balance, repeat step 5 with a very small real payment to an account you own, and check the settlement and the fees against your bank statement.
 
 **Ask Paystack, in writing:** is a marketplace that holds money until delivery allowed, can they pay many sellers (Transfers or split payments) and at what cost, what do refunds cost, what are the settlement time and limits, is there a daily statement to reconcile against.

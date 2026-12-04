@@ -280,6 +280,18 @@ pub struct RefundHandle {
     pub provider_refund_id: String,
 }
 
+/// Where a refund the provider accepted has got to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RefundState {
+    Pending,
+    /// The money went back to the buyer.
+    Completed,
+    /// The provider gave up; the buyer has not been paid back.
+    Failed,
+    /// The provider waits for a person, for example for the buyer's bank details.
+    NeedsAttention,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum WebhookEvent {
@@ -325,6 +337,16 @@ pub trait PaymentProvider: Send + Sync {
         Err(ProviderError::NotSupported)
     }
     async fn refund(&self, req: RefundRequest) -> Result<RefundHandle, ProviderError>;
+    /// Asks how an accepted refund ended. `reference` is ours and `payment_reference` the
+    /// payment's; the answer must be about both. Providers without a lookup keep this default.
+    async fn refund_status(
+        &self,
+        _provider_refund_id: &str,
+        _reference: &str,
+        _payment_reference: &str,
+    ) -> Result<RefundState, ProviderError> {
+        Err(ProviderError::NotSupported)
+    }
     /// Returns the account holder's name.
     async fn resolve_account(
         &self,
