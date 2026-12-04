@@ -1,10 +1,13 @@
-//! A few public pages the app stores require, served by the API itself so there is nothing
-//! else to host. Today: `/account-deletion`, where a person who cannot open the app can
-//! sign in and ask for their account to be deleted, or change their mind.
+//! A few public pages served by the API itself so there is nothing else to host:
+//! `/account-deletion`, where a person who cannot open the app can sign in and ask for their
+//! account to be deleted, or change their mind; and `/checkout/return`, where the payment
+//! provider sends a buyer after the payment page (the default `PUBLIC_REDIRECT_URL`).
 //!
-//! The page has no inline script or style, so its content-security policy allows only this
-//! origin; it sets no cookies and keeps the password in page memory only until it is used.
-//! The only server data it shows is the support address from the app config.
+//! The pages have no inline script or style, so their content-security policy allows only this
+//! origin; they set no cookies, and the password typed on the deletion page stays in page
+//! memory only until it is used. The only server data they show is the support address from
+//! the app config. The return page reads nothing from its address and claims no outcome:
+//! whether an order is paid is decided by the provider, not by who opens this page.
 
 use axum::{
     Router,
@@ -19,12 +22,16 @@ use crate::AppState;
 const INDEX: &str = include_str!("../web/account-deletion/index.html");
 const SCRIPT: &str = include_str!("../web/account-deletion/page.js");
 const STYLE: &str = include_str!("../web/account-deletion/page.css");
+const RETURN_INDEX: &str = include_str!("../web/checkout-return/index.html");
+const RETURN_STYLE: &str = include_str!("../web/checkout-return/page.css");
 
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/account-deletion", get(page))
         .route("/account-deletion/page.js", get(script))
         .route("/account-deletion/page.css", get(style))
+        .route("/checkout/return", get(return_page))
+        .route("/checkout/return/page.css", get(return_style))
 }
 
 fn escape(s: &str) -> String {
@@ -35,16 +42,30 @@ fn escape(s: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-/// The page with the support sentence filled in (or left out).
-pub fn render_page(support_email: Option<&str>) -> String {
+/// `page` with its support sentence, which starts with `lead`, filled in (or left out).
+fn with_support(page: &str, lead: &str, support_email: Option<&str>) -> String {
     let support = match support_email {
         Some(e) => {
             let e = escape(e);
-            format!("Questions, or cannot sign in? Write to <a href=\"mailto:{e}\">{e}</a>.")
+            format!("{lead} <a href=\"mailto:{e}\">{e}</a>.")
         }
         None => String::new(),
     };
-    INDEX.replace("{{SUPPORT}}", &support)
+    page.replace("{{SUPPORT}}", &support)
+}
+
+/// The account-deletion page.
+pub fn render_page(support_email: Option<&str>) -> String {
+    with_support(
+        INDEX,
+        "Questions, or cannot sign in? Write to",
+        support_email,
+    )
+}
+
+/// The page a buyer lands on after the payment page.
+pub fn render_return_page(support_email: Option<&str>) -> String {
+    with_support(RETURN_INDEX, "Need help? Write to", support_email)
 }
 
 fn with_headers(content_type: &'static str, body: String, csp: bool) -> Response {
@@ -91,4 +112,16 @@ async fn script() -> Response {
 
 async fn style() -> Response {
     with_headers("text/css; charset=utf-8", STYLE.to_string(), false)
+}
+
+async fn return_page(State(state): State<AppState>) -> Response {
+    with_headers(
+        "text/html; charset=utf-8",
+        render_return_page(state.app_config.support_email.as_deref()),
+        true,
+    )
+}
+
+async fn return_style() -> Response {
+    with_headers("text/css; charset=utf-8", RETURN_STYLE.to_string(), false)
 }

@@ -1,10 +1,13 @@
-//! The public account-deletion page the stores require.
+//! The public pages the API serves: account deletion, and the payment return page.
 
 mod common;
 
 use axum::http::Method;
 use common::TestApp;
-use server::{app_config::AppClientConfig, web::render_page};
+use server::{
+    app_config::AppClientConfig,
+    web::{render_page, render_return_page},
+};
 use sqlx::PgPool;
 
 async fn get(app: &TestApp, path: &str) -> (u16, axum::http::HeaderMap, String) {
@@ -133,4 +136,61 @@ async fn the_support_address_is_shown_when_there_is_one_and_always_escaped(pool:
     let tricky = render_page(Some("a\"><script>x</script>@e.ng"));
     assert!(!tricky.contains("<script>x"), "{tricky}");
     assert!(tricky.contains("&lt;script&gt;x"));
+}
+
+#[sqlx::test]
+async fn the_payment_return_page_sends_the_buyer_back_to_the_app_without_signing_in(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    // The provider adds its own query to the address; none of it may reach the page.
+    let (status, h, body) = get(
+        &app,
+        "/checkout/return?trxref=ref-123&reference=%3Cscript%3Ealert(1)%3C%2Fscript%3E",
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(h["content-type"], "text/html; charset=utf-8");
+    assert_eq!(h["cache-control"], "no-store");
+    assert_eq!(h["x-content-type-options"], "nosniff");
+    assert_eq!(h["referrer-policy"], "no-referrer");
+    let csp = h["content-security-policy"].to_str().unwrap();
+    assert!(csp.contains("default-src 'none'"), "{csp}");
+    assert!(!csp.contains("unsafe-"), "{csp}");
+    for text in ["Go back to the Stallway app", "Paid", "do not pay again"] {
+        assert!(body.contains(text), "missing {text}");
+    }
+    for bad in [
+        "ref-123",
+        "alert(1)",
+        "<script",
+        "style=\"",
+        "{{SUPPORT}}",
+        "mailto:",
+        // The page cannot know the outcome, so it never claims one.
+        "successful",
+    ] {
+        assert!(!body.contains(bad), "{bad}");
+    }
+    assert!(body.contains("href=\"/checkout/return/page.css\""));
+    let (status, h, css) = get(&app, "/checkout/return/page.css").await;
+    assert_eq!(status, 200);
+    assert_eq!(h["content-type"], "text/css; charset=utf-8");
+    assert!(css.contains("prefers-reduced-motion"));
+    // Reading a checkout itself still needs a signed-in buyer.
+    let (status, _, _) = get(&app, "/checkout/0b8f3f0e-0000-0000-0000-000000000000").await;
+    assert_eq!(status, 401);
+}
+
+#[sqlx::test]
+async fn the_payment_return_page_shows_the_support_address_escaped(pool: PgPool) {
+    let mut app = TestApp::new(pool).await;
+    app.use_app_config(
+        AppClientConfig::from_lookup(&|n| {
+            (n == "APP_SUPPORT_EMAIL").then(|| "help@shop.example".to_string())
+        })
+        .unwrap(),
+    );
+    let (_, _, body) = get(&app, "/checkout/return").await;
+    assert!(body.contains("<a href=\"mailto:help@shop.example\">help@shop.example</a>"));
+    let tricky = render_return_page(Some("a\"><script>x</script>@e.ng"));
+    assert!(!tricky.contains("<script>x"), "{tricky}");
 }
