@@ -43,7 +43,7 @@ use crate::{
     ledger::{self, Account, Entry},
     limits::MAX_STOCK,
     notify::{kinds::Kind, service as notify},
-    payments::{self, ProviderError, RefundRequest},
+    payments::{self, ProviderError, RefundRequest, RefundState},
     stock,
 };
 
@@ -532,6 +532,108 @@ pub async fn send_refund(state: &AppState, refund_id: Uuid) -> Result<RefundOutc
         reference: c.reference,
         status: status.to_string(),
     })
+}
+
+/// Asks the provider how a `processing` refund ended, and records a final answer: paid
+/// makes it `completed`; failed, or stuck until a person acts, hands it to the owner as
+/// `manual`, with a full refund's order back to `refund_pending` because the buyer has not
+/// been paid. No money moves in the ledger: it left escrow when the refund was requested.
+/// `true` when the provider gave an answer (even "not yet"); `false` when it has no lookup.
+pub async fn check_refund(state: &AppState, refund_id: Uuid) -> Result<bool, AppError> {
+    let row: Option<(Uuid, String, String, String, String, String)> = sqlx::query_as(
+        "SELECT r.order_id, r.provider, r.provider_refund_id, r.reference, c.reference, r.kind \
+         FROM refunds r JOIN orders o ON o.id = r.order_id \
+         JOIN checkouts c ON c.id = o.checkout_id \
+         WHERE r.id = $1 AND r.status = 'processing' AND r.provider_refund_id IS NOT NULL",
+    )
+    .bind(refund_id)
+    .fetch_optional(&state.db)
+    .await
+    .context("load processing refund")?;
+    let Some((order_id, provider_name, provider_id, reference, payment_reference, kind)) = row
+    else {
+        return Ok(false);
+    };
+    let provider = state
+        .providers
+        .by_name(&provider_name)
+        .ok_or_else(|| anyhow::anyhow!("provider not configured"))?;
+    // No transaction is open across the call.
+    let call = provider.refund_status(&provider_id, &reference, &payment_reference);
+    let answer = tokio::time::timeout(REFUND_CALL_TIMEOUT, call)
+        .await
+        .unwrap_or(Err(ProviderError::Timeout));
+    let (status, settled_by, problem, action) = match answer {
+        Ok(RefundState::Pending) => return Ok(true),
+        Ok(RefundState::Completed) => ("completed", Some("provider"), None, "refund.completed"),
+        Ok(RefundState::Failed) => (
+            "manual",
+            None,
+            Some("failed at the provider"),
+            "refund.manual_required",
+        ),
+        Ok(RefundState::NeedsAttention) => (
+            "manual",
+            None,
+            Some("the provider needs attention"),
+            "refund.manual_required",
+        ),
+        Err(ProviderError::NotSupported) => return Ok(false),
+        Err(_) => return Err(anyhow::anyhow!("refund status unavailable").into()),
+    };
+
+    let mut tx = state.db.begin().await.context("begin")?;
+    sqlx::query(LOCK_TIMEOUT)
+        .execute(&mut *tx)
+        .await
+        .context("set lock_timeout")?;
+    // Lock order: orders before refunds.
+    sqlx::query("SELECT id FROM orders WHERE id = $1 FOR UPDATE")
+        .bind(order_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(db_err("lock order"))?;
+    // Fenced on `processing`: someone else may have settled it while we asked.
+    let updated = sqlx::query(
+        "UPDATE refunds SET status = $2::refund_status, settled_by = $3, last_error = $4, \
+                next_attempt_at = NULL, updated_at = now() \
+         WHERE id = $1 AND status = 'processing'",
+    )
+    .bind(refund_id)
+    .bind(status)
+    .bind(settled_by)
+    .bind(problem)
+    .execute(&mut *tx)
+    .await
+    .context("record refund status")?;
+    if updated.rows_affected() != 1 {
+        return Ok(true);
+    }
+    if status == "manual" && kind == "full" {
+        sqlx::query(
+            "UPDATE orders SET status = 'refund_pending' WHERE id = $1 AND status = 'refunded'",
+        )
+        .bind(order_id)
+        .execute(&mut *tx)
+        .await
+        .context("reopen refunded order")?;
+    }
+    audit::record(
+        &mut tx,
+        None,
+        action,
+        "refund",
+        Some(refund_id),
+        json!({ "order_id": order_id, "reason": problem }),
+    )
+    .await?;
+    tx.commit().await.context("commit refund status")?;
+    tracing::info!(
+        provider = provider_name.as_str(),
+        outcome = status,
+        "refund settled"
+    );
+    Ok(true)
 }
 
 async fn current(db: &sqlx::PgPool, refund_id: Uuid) -> Result<RefundOutcome, AppError> {

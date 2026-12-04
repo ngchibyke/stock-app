@@ -25,8 +25,8 @@ Request and response bodies never logged; the secret key in `Secret`; https only
 | **Transfer references must be lowercase letters, digits, `-` and `_`, 16 to 50 characters** | payouts | documented; our references are uppercase, so the adapter lowercases them on the way out and uppercases the ones in webhooks |
 | Transfers need a **recipient code** first; the answer has `data.transfer_code` and a status (`otp`, `pending`, `success`, `failed`) | payouts | documented; a transfer at `otp` stays Pending until `finalize_payout`. **Turn the OTP requirement off for API transfers in the Paystack dashboard** or payouts wait for a person |
 | The transfer's fee is not returned the way Mono's is | payout fee | **unconfirmed**: the adapter reads `fee_charged` or `fees_charged` when present, else 0 |
-| Refund creation has **no idempotency key** | refunds | the adapter lists the transaction's refunds first and reuses ours (marked in `merchant_note` with our refund reference) before creating |
-| Refund status updates arrive as `refund.*` webhooks | refunds | the engine has no refund-webhook path yet (it did not for Mono either): a refund stays "processing" until the owner marks it |
+| Refund creation has **no idempotency key** | refunds | the adapter lists the transaction's refunds first and reuses ours (marked in `merchant_note` with our refund reference) before creating. **Seen in test mode 2026-12-04:** the list answers nothing for `?reference=`; it is filtered by the transaction's number (`?transaction=<id>`, from `transaction/verify`) |
+| Refund status updates arrive as `refund.*` webhooks | refunds | the webhooks are still ignored (their shape is unconfirmed). **Since 2026-12-04** the `refund_status` job asks `GET /refund/{id}` (seen in test mode) every 6 hours: `processed` completes the refund; `failed` or `needs-attention` hands it to the owner |
 
 ## Tasks
 

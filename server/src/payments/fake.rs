@@ -63,6 +63,7 @@ pub struct FakeProvider {
     refund_supported: Mutex<bool>,
     refund_failure: Mutex<Option<ProviderError>>,
     refund_delay: Mutex<Option<std::time::Duration>>,
+    refund_state: Mutex<Option<super::RefundState>>,
     payout_delay: Mutex<Option<std::time::Duration>>,
     find_payout_delay: Mutex<Option<std::time::Duration>>,
     lookup: Mutex<Option<Result<String, ProviderError>>>,
@@ -190,6 +191,11 @@ impl FakeProvider {
     /// `delay` before returning it (one-shot).
     pub fn delay_next_find_payout(&self, delay: std::time::Duration) {
         *self.find_payout_delay.lock().unwrap() = Some(delay);
+    }
+
+    /// What `refund_status` answers; unset, the fake has no lookup.
+    pub fn set_refund_state(&self, state: super::RefundState) {
+        *self.refund_state.lock().unwrap() = Some(state);
     }
 
     pub fn clear_refund_failure(&self) {
@@ -366,6 +372,19 @@ impl PaymentProvider for FakeProvider {
             tokio::time::sleep(delay).await;
         }
         result
+    }
+
+    async fn refund_status(
+        &self,
+        _provider_refund_id: &str,
+        _reference: &str,
+        _payment_reference: &str,
+    ) -> Result<super::RefundState, ProviderError> {
+        self.record("refund_status");
+        self.refund_state
+            .lock()
+            .unwrap()
+            .ok_or(ProviderError::NotSupported)
     }
 
     async fn resolve_account(

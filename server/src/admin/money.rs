@@ -345,7 +345,7 @@ pub struct RefundMarked {
     /// Refund sends made to the provider.
     pub provider_attempts: i32,
     /// At least one send timed out: the provider may have paid the buyer too.
-    /// The provider trait has no refund-status lookup to rule it out (Task 11).
+    /// A refund that never got a provider id cannot be looked up to rule it out.
     pub provider_outcome_unknown: bool,
 }
 

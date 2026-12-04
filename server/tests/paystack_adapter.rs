@@ -14,7 +14,7 @@ use hmac::{Hmac, Mac};
 use serde_json::{Value, json};
 use server::payments::{
     InitiatePayment, PaymentProvider, PaymentStatus, PayoutRequest, PayoutState, ProviderError,
-    RefundRequest, WebhookEvent,
+    RefundRequest, RefundState, WebhookEvent,
     mono::Secret,
     payment_url_allowed,
     paystack::{METHOD, PAYSTACK_NAME, PaystackConfig, PaystackProvider},
@@ -678,12 +678,22 @@ fn refund_req() -> RefundRequest {
     }
 }
 
+/// `GET /transaction/verify/{reference}`: the refund list is filtered by this number.
+async fn mock_transaction_id(server: &MockServer) {
+    Mock::given(method("GET"))
+        .and(path(format!("/transaction/verify/{PAY_REF}")))
+        .respond_with(ok(json!({"id": 6_824_393_179_u64, "status": "success"})))
+        .mount(server)
+        .await;
+}
+
 #[tokio::test]
 async fn a_refund_is_created_once_with_our_reference_and_no_reason_text() {
     let server = MockServer::start().await;
+    mock_transaction_id(&server).await;
     Mock::given(method("GET"))
         .and(path("/refund"))
-        .and(query_param("reference", PAY_REF))
+        .and(query_param("transaction", "6824393179"))
         .respond_with(ok(json!([])))
         .mount(&server)
         .await;
@@ -717,8 +727,10 @@ async fn a_refund_is_created_once_with_our_reference_and_no_reason_text() {
 #[tokio::test]
 async fn a_repeated_refund_reuses_the_earlier_one_instead_of_refunding_twice() {
     let server = MockServer::start().await;
+    mock_transaction_id(&server).await;
     Mock::given(method("GET"))
         .and(path("/refund"))
+        .and(query_param("transaction", "6824393179"))
         .respond_with(ok(json!([
             {"id": 1, "status": "failed", "merchant_note": "RF1ABCDEFGHIJKLMNOPQRS"},
             {"id": 2, "status": "pending", "merchant_note": "SOMETHING-ELSE"},
@@ -740,6 +752,7 @@ async fn a_repeated_refund_reuses_the_earlier_one_instead_of_refunding_twice() {
 #[tokio::test]
 async fn a_refund_does_not_create_blind_when_it_could_not_look() {
     let server = MockServer::start().await;
+    mock_transaction_id(&server).await;
     Mock::given(method("GET"))
         .and(path("/refund"))
         .respond_with(refused(503, "x"))
@@ -757,6 +770,7 @@ async fn a_refund_does_not_create_blind_when_it_could_not_look() {
     assert!(seen(&server).await.iter().all(|(m, _)| m == "GET"));
     // A refund Paystack says failed, and one that fails after sending.
     let server = MockServer::start().await;
+    mock_transaction_id(&server).await;
     Mock::given(method("GET"))
         .and(path("/refund"))
         .respond_with(ok(json!([])))
@@ -772,6 +786,7 @@ async fn a_refund_does_not_create_blind_when_it_could_not_look() {
         Err(ProviderError::Rejected { .. })
     ));
     let server = MockServer::start().await;
+    mock_transaction_id(&server).await;
     Mock::given(method("GET"))
         .and(path("/refund"))
         .respond_with(ok(json!([])))
@@ -786,6 +801,82 @@ async fn a_refund_does_not_create_blind_when_it_could_not_look() {
         provider(&server).refund(refund_req()).await,
         Err(ProviderError::Timeout)
     ));
+}
+
+#[tokio::test]
+async fn a_refund_does_not_create_blind_without_the_transaction_number() {
+    for answer in [
+        refused(503, "x"),
+        refused(404, "x"),
+        ok(json!({"status": "success"})),
+    ] {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path(format!("/transaction/verify/{PAY_REF}")))
+            .respond_with(answer)
+            .mount(&server)
+            .await;
+        assert!(matches!(
+            provider(&server).refund(refund_req()).await,
+            Err(ProviderError::Unavailable(_))
+        ));
+        assert!(seen(&server).await.iter().all(|(m, _)| m == "GET"));
+    }
+}
+
+/// The shape Paystack's test mode answered on 2026-12-04, without the personal fields.
+fn refund_row(status: &str) -> serde_json::Value {
+    json!({
+        "id": 19_477_990, "domain": "test", "currency": "NGN", "amount": 250_000,
+        "status": status, "merchant_note": "RF1ABCDEFGHIJKLMNOPQRS",
+        "transaction": 6_824_393_179_u64, "transaction_reference": PAY_REF,
+    })
+}
+
+async fn refund_state_of(row: serde_json::Value) -> Result<RefundState, ProviderError> {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/refund/19477990"))
+        .respond_with(ok(row))
+        .mount(&server)
+        .await;
+    provider(&server)
+        .refund_status("19477990", "RF1ABCDEFGHIJKLMNOPQRS", PAY_REF)
+        .await
+}
+
+#[tokio::test]
+async fn refund_status_maps_each_state_and_an_unknown_one_waits() {
+    for (given, expected) in [
+        ("pending", RefundState::Pending),
+        ("processing", RefundState::Pending),
+        ("something-new", RefundState::Pending),
+        ("processed", RefundState::Completed),
+        ("failed", RefundState::Failed),
+        ("needs-attention", RefundState::NeedsAttention),
+    ] {
+        assert_eq!(
+            refund_state_of(refund_row(given)).await.unwrap(),
+            expected,
+            "{given}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn refund_status_never_believes_an_answer_about_another_refund() {
+    for (field, other) in [
+        ("merchant_note", "RF9SOMEONEELSE"),
+        ("transaction_reference", "CKOTHERPAYMENT"),
+        ("domain", "live"),
+    ] {
+        let mut row = refund_row("processed");
+        row[field] = json!(other);
+        assert!(
+            matches!(refund_state_of(row).await, Err(ProviderError::Inconclusive)),
+            "{field}"
+        );
+    }
 }
 
 #[tokio::test]
