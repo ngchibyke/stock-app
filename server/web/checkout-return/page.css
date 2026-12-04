@@ -1,0 +1,21 @@
+:root { color-scheme: light dark; --bg: #fbf7f2; --card: #fff; --ink: #14193d; --mute: #565b75; --line: #ece6de; --mark: #14193d; --arrow: #f5b83d; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0e1128; --card: #171b3a; --ink: #f4f1ec; --mute: #b9bdd1; --line: #2b3056; --mark: #f5b83d; --arrow: #14193d; }
+}
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1.25rem; box-sizing: border-box; font: 17px/1.55 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+main { max-width: 26rem; padding: 2rem 1.5rem; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 1.5rem; box-shadow: 0 10px 30px rgb(20 25 61 / 8%); animation: settle .38s cubic-bezier(.34, 1.4, .64, 1) both; }
+.mark circle { fill: var(--mark); }
+.mark path { stroke: var(--arrow); animation: back .6s cubic-bezier(.34, 1.56, .64, 1) .25s both; }
+h1 { font-size: 1.45rem; line-height: 1.25; margin: 1rem 0 .75rem; }
+p { margin: .75rem 0 0; color: var(--mute); }
+strong { color: var(--ink); }
+a { color: var(--ink); overflow-wrap: anywhere; }
+.support:empty { display: none; }
+:focus-visible { outline: 3px solid #f5b83d; outline-offset: 2px; }
+@keyframes settle { from { transform: translateY(12px) scale(.97); } }
+@keyframes back { from { transform: translateX(8px); } }
+@keyframes fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  main { animation: fade .2s both; }
+  .mark path { animation: none; }
+}
